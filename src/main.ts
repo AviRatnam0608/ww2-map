@@ -35,6 +35,8 @@ const cam = (i: number) => {
 const EUROPE: maplibregl.LngLatBoundsLike = [[-32, 25], [66, 73]]
 const REGION: Record<string, maplibregl.LngLatBoundsLike> = { europe: EUROPE, plate: [[-76, -52], [-32, -18]] }
 const region = (i: number) => STEPS[i].region ?? 'europe'
+const CLOSEST = 18.5
+const CLOSEST_IN: Record<string, number> = { plate: 9 } // any nearer and the camera would be inside the enlarged ships
 let roaming = 'europe' // the region the map is currently held to, or '' while flying between two
 
 let active = 0
@@ -43,7 +45,7 @@ let exploring = false
 let heading: number | null = null
 
 const map = new maplibregl.Map({
-  container: 'map', style: makeStyle(), center: STEPS[0].camera.center, zoom: 3.6, pitch: 18, maxPitch: 75, minZoom: 2.8, maxZoom: 18.5,
+  container: 'map', style: makeStyle(), center: STEPS[0].camera.center, zoom: 3.6, pitch: 18, maxPitch: 75, minZoom: 2.8, maxZoom: CLOSEST,
   maxBounds: EUROPE, attributionControl: false, canvasContextAttributes: { antialias: true },
 })
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
@@ -57,7 +59,7 @@ function show(i: number, fly = true) {
   const s = STEPS[i], state = stateIndex(s.state)
   showState(map, state)
   layer.muster(s.armies)
-  layer.sail(s.fleet)
+  layer.sail(s.fleet, cam(i).zoom)
   showAttacks(map, s.attacks ?? [])
   ;(map.getSource('armies') as maplibregl.GeoJSONSource).setData({
     type: 'FeatureCollection',
@@ -84,12 +86,12 @@ function caution() {
 /** Hold the map to the region of the current step, once it has arrived there. */
 function settle() {
   const want = region(active), box = maplibregl.LngLatBounds.convert(REGION[want])
-  if (roaming !== want && box.contains(map.getCenter())) { roaming = want; map.setMaxBounds(box) }
+  if (roaming !== want && box.contains(map.getCenter())) { roaming = want; map.setMaxBounds(box); map.setMaxZoom(CLOSEST_IN[want] ?? CLOSEST) }
 }
 function flyHere() {
   setExploring(false)
   const far = roaming !== region(active)
-  if (far) { roaming = ''; map.setMaxBounds(null) }
+  if (far) { roaming = ''; map.setMaxBounds(null); map.setMaxZoom(CLOSEST) }
   if (calm) map.jumpTo(cam(active))
   else map.flyTo({ ...cam(active), duration: far ? 4200 : 2600, essential: true })
 }
@@ -125,7 +127,7 @@ addEventListener('keydown', (e) => {
 }, { capture: true })
 
 resume.addEventListener('click', flyHere)
-phone.addEventListener('change', () => { if (!exploring) flyHere() })
+phone.addEventListener('change', () => { layer.sail(STEPS[active].fleet, cam(active).zoom); if (!exploring) flyHere() })
 
 Promise.all([loadControl(), map.once('style.load')]).then(() => {
   addHatching(map)

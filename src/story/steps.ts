@@ -5,7 +5,7 @@ export interface Army { id: string; name: string; side: Side; at: [number, numbe
 export interface Photo { file: string; size: [number, number]; alt: string; caption: string; credit: string; /** file name on Wikimedia Commons */ page: string }
 /** One line of advance: a smooth curve through the points, tail first. */
 export interface Thrust { side: Side; path: [number, number][]; /** starts at sea, on nobody's ground */ sea?: boolean }
-/** A ship. px keeps it at least that long on screen; without it the ship is drawn at its true size. */
+/** A ship. px enlarges it to that many pixels at the step's own zoom, fixed to the map from there; without it the ship is true to size. */
 export interface Vessel { name: string; kind: ShipKind; side: Side; at: [number, number]; heading: number; px?: number; moving?: boolean; burning?: boolean; sinking?: boolean; /** compass bearing of its target */ firing?: number }
 export interface Fleet { anchor: [number, number]; ships: Vessel[]; torpedoes?: { from: [number, number]; to: [number, number] }[] }
 export interface Step {
