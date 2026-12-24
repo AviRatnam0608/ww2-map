@@ -1,4 +1,4 @@
-"""Build public/data/control.json and fronts.json: one map state per story step."""
+"""Build public/data/control.json and lines.json: one map state per story date."""
 import json, math, pathlib
 from multiprocessing import Pool
 from shapely import affinity, coverage_simplify, get_num_coordinates, set_precision, to_geojson
@@ -7,9 +7,12 @@ from shapely.ops import linemerge, unary_union
 import fronts, geo
 
 OUT = geo.ROOT.parent / "public" / "data"
-STEPS = ["1939-09-01", "1939-09-03", "1939-09-09", "1939-09-17", "1939-09-28", "1939-10-06",
+STEPS = ["1939-09-01", "1939-09-03", "1939-09-09", "1939-09-16", "1939-09-17", "1939-09-28", "1939-10-06",
          "1939-10-14", "1939-11-30", "1939-12-13",
-         "1940-02-11", "1940-02-16", "1940-03-13", "1940-04-09", "1940-05-10", "1940-05-21", "1940-05-26", "1940-06-14", "1940-06-25"]
+         "1940-02-11", "1940-02-16", "1940-03-13", "1940-04-09", "1940-05-10", "1940-05-21", "1940-05-26", "1940-06-14", "1940-06-25",
+         "1940-07-10", "1940-08-13", "1940-09-07", "1940-09-27", "1940-10-28", "1940-11-03", "1940-11-11", "1940-11-14", "1940-12-09"]
+# The story looks only at Asia on this date, so Europe keeps the picture of a week before.
+EUROPE_AS_ON = {"1939-09-16": "1939-09-09"}
 MONTH = {"1939-09-28": "1939-09", "1939-10-06": "1939-10"}
 OVERLAPS = {2839234, 2694422, 2694430}  # border lines and a mis-dated duplicate
 
@@ -36,6 +39,10 @@ def side(name, d):
     if name in OCCUPIED_1940: return "axis", "occupied"
     if d >= "1940-06-17" and name in BALTIC: return "soviet", "occupied"
     if name in AXIS_ALIGNED: return "axis", "home" if d >= "1940-06-10" else "aligned"
+    if name in {"Guernsey", "Jersey"} and d >= "1940-07-10": return "axis", "occupied"
+    if name == "Kingdom of Hungary" and d >= "1940-11-20" or name == "Kingdom of Romania" and d >= "1940-11-23": return "axis", "aligned"
+    if name == "Greece" and d >= "1940-10-28": return "allied", "home"
+    if name == "Kingdom of Egypt" and d >= "1940-06-10": return "allied", "aligned"  # officially neutral, but defended by British troops
     if name in WEST: return "allied", "home" if d >= "1939-09-03" else "aligned"
     if name == "Poland": return "allied", "home"
     if name == "Soviet Union": return "soviet", "home"
@@ -83,6 +90,16 @@ def split_1940(cells, d):
             north, south = fronts.WEST_HELD[d]
             areas = [Polygon(p).buffer(0) for p in north if name != "Luxembourg"] + ([Polygon(south).buffer(0)] if name == "French Republic" else [])
             held = geo.polys(g.intersection(unary_union(areas))) if areas else Polygon()
+        elif name == "Greece" and d in fronts.GREECE_TAKEN:
+            held = geo.polys(g.difference(Polygon(fronts.GREECE_TAKEN[d]).buffer(0)))
+        elif name == "Kingdom of Egypt" and d >= "1940-09-16":
+            gone = Polygon(fronts.EGYPT_TAKEN)
+            out += [[geo.polys(g.difference(gone)), s, st, name], [geo.polys(g.intersection(gone)), "axis", "occupied", name]]
+            continue
+        elif name == "Italian protectorate of Albania" and d in fronts.ALBANIA_TAKEN:
+            gone = Polygon(fronts.ALBANIA_TAKEN[d]).buffer(0)
+            out += [[geo.polys(g.difference(gone)), s, st, name], [geo.polys(g.intersection(gone)), "allied", "occupied", name]]
+            continue
         if held is None: out.append([g, s, st, name])
         else: out += [[held, "allied", "home", name], [geo.polys(g.difference(held)), "axis", "occupied", name]]
     return out
@@ -90,15 +107,16 @@ def split_1940(cells, d):
 
 def state(d):
     land, P = geo.land(), polities(d)
+    if d >= "1940-06-17":  # still drawn as occupied after the USSR annexed them in August, like eastern Poland
+        baltic = polities("1940-06-14"); P |= {n: baltic[n] for n in BALTIC | {"Luxembourg"}}  # Luxembourg: OHM merges it into Germany too early
     P.setdefault("Free City of Danzig", geo.assemble(2691478))  # annexed 1 Sep; OHM leaves a gap until 26 Oct
     if "Poland" not in P:  # after the partition: 1939 Poland, less what its neutral neighbours were given
         P["Poland"] = geo.polys(polities("1939-10-06")["Poland"].difference(unary_union([P["Lithuania"], P["Slovak Republic"]])))
     poland = P["Poland"]
     if d >= "1939-10-06":  # OHM already gives the east to the USSR on this date
         P["Soviet Union"] = P["Soviet Union"].difference(poland)
-    if d == "1940-06-25":  # the armistice: Germany holds the north and west, Vichy the rest
+    if d >= "1940-06-25":  # the armistice: Germany holds the north and west, Vichy the rest
         before = polities("1940-06-14")
-        P["Latvia"] = before["Latvia"]  # OHM has no entry between the Soviet occupation and annexation
         fr, free = P["French State"], Polygon(fronts.FREE_ZONE).buffer(0)
         P["Alsace-Lorraine"] = geo.polys(before["French Republic"].difference(unary_union([fr, P["Military Administration in Belgium and Northern France"]]).buffer(0.003)))
         P["Occupied France"], P["French State"] = geo.polys(fr.difference(free)), geo.polys(fr.intersection(free))
@@ -150,15 +168,17 @@ def state(d):
     if not finn.is_empty:  # on the first day of the Winter War the front is the border itself
         front.append(("soviet", lines(finn.boundary.intersection(enemy_sov).difference(Polygon(fronts.LADOGA))), "estimated" if d in fronts.FINLAND_TAKEN else "documented"))
     if d >= "1940-04-09":
-        west = pick(lambda c: c[1] == "allied" and c[2] == "home")
+        west = pick(lambda c: c[1] == "allied" and (c[2] != "aligned" or c[3] == "Kingdom of Egypt"))
         ln = lines(west.boundary.intersection(enemy_axis))
-        north, main_front = box(0, 57, 40, 72), box(-10, 36.5, 20, 57)
+        north, main_front, south = box(0, 57, 40, 72), box(-10, 36.5, 19, 57), box(19, 29, 36, 41.5)
         front.append(("axis", lines(ln.intersection(north)), "estimated"))
         if d >= "1940-05-10":  # on 10 May the attack is only just crossing the border
             front.append(("axis", lines(ln.intersection(main_front)), "documented" if d == "1940-05-10" else "estimated"))
+        if d >= "1940-09-16":  # Egypt, and from 28 October Greece. On the first day the Greek front is the border itself
+            front.append(("axis", lines(ln.intersection(south)), "documented" if d == "1940-10-28" else "estimated"))
     demarc = lines(pick(lambda c: c[1:] == ["axis", "occupied", "Poland"]).boundary.intersection(
         pick(lambda c: c[1:] == ["soviet", "occupied", "Poland"]).buffer(0.004)))
-    if d == "1940-06-25":
+    if d >= "1940-06-25":
         demarc = lines(unary_union([demarc, lines(pick(lambda c: c[3] == "Occupied France").boundary.intersection(pick(lambda c: c[3] == "French State").buffer(0.004)))]))
     whole = {n: geo.polys(unary_union([c[0] for c in cells if c[3] == n])) for n in sorted({c[3] for c in cells})}
     names = list(whole)
@@ -172,10 +192,49 @@ def state(d):
     return d, cells, front, demarc, border, "documented" if certain else "estimated"
 
 
+def asia(d):
+    """China, Japan and their neighbours, on the two dates the story goes there."""
+    land, P = geo.land(geo.ASIA), {}
+    for e in json.loads((geo.CACHE / "ohm_asia_index.json").read_text()):
+        t = e["tags"]
+        if (geo.CACHE / "ohm" / f"{e['id']}.json").exists() and t.get("start_date", "0") <= d < t.get("end_date", "9999"):
+            P[t.get("name:en") or t["name"]] = geo.assemble(e["id"], geo.ASIA)
+    british = {"Australia", "Colony of the Straits Settlement", "Federated Malay States", "North Borneo"}
+    late, cells, taken = d >= "1940-06-25", [], Polygon()
+    for name, g in sorted(P.items(), key=lambda kv: kv[1].area):
+        g, taken = geo.polys(g.difference(taken).intersection(land)), taken.union(g)
+        if g.is_empty: continue
+        if name == "China":
+            gone = geo.polys(g.intersection(unary_union([Polygon(p).buffer(0) for p in fronts.CHINA_TAKEN[d]])))
+            cells += [[geo.polys(g.difference(gone)), "china", "home", name], [gone, "axis", "occupied", name]]
+        elif name == "Empire of Japan": cells.append([g, "axis", "home", name])
+        elif name == "Manchukuo": cells.append([g, "axis", "occupied", name])
+        elif name == "Soviet Union": cells.append([g, "soviet", "home", name])
+        elif name in {"Mongolian People's Republic", "Tuvan People's Republic"}: cells.append([g, "soviet", "aligned", name])
+        elif name.startswith("British") or name in british or name.endswith("Protectorate"): cells.append([g, "allied", "home", name])
+        elif name == "Indochinese Union": cells.append([g, "neutral" if late else "allied", "home", name])  # answers to Vichy from June 1940
+        elif name == "Dutch East Indies": cells.append([g, "allied" if late else "neutral", "home", name])
+        else: cells.append([g, "neutral", "home", name])
+    for c, g in zip(cells, coverage_simplify([c[0] for c in cells], 0.035)):
+        ps = [p for p in getattr(g, "geoms", [g]) if p.area > 0.02] or [max(getattr(g, "geoms", [g]), key=lambda p: p.area)]
+        c[0] = geo.polys(set_precision(unary_union(ps), 0.001))
+    pick = lambda f: geo.polys(unary_union([c[0] for c in cells if f(c)]))
+    held = pick(lambda c: c[1:] == ["axis", "occupied", "China"]).union(pick(lambda c: c[3] == "Manchukuo"))
+    front = [("axis", lines(pick(lambda c: c[1] == "china").boundary.intersection(held.buffer(0.004))), "estimated")]
+    names = sorted({c[3] for c in cells})
+    whole = {n: pick(lambda c, n=n: c[3] == n) for n in names}
+    border = [(f"{a} / {b}", ln) for i, a in enumerate(names) for b in names[i + 1:] if whole[a].distance(whole[b]) < 0.002
+              for ln in [lines(whole[a].boundary.intersection(whole[b].boundary.buffer(0.004)))] if ln.length > 0.05]
+    return d, cells, front, MultiLineString(), border, "estimated"
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with Pool(8) as p:
-        states = p.map(state, STEPS, chunksize=1)
+        europe = p.map_async(state, [d for d in STEPS if d not in EUROPE_AS_ON], chunksize=1)
+        east = p.map_async(asia, list(fronts.CHINA_TAKEN), chunksize=1).get()
+        got = {s[0]: s for s in europe.get()}
+    states = [(i, got[EUROPE_AS_ON.get(d, d)]) for i, d in enumerate(STEPS)] + [(STEPS.index(s[0]), s) for s in east]
     feats, lfeats = {}, {}
 
     def put(store, geom, props, i):
@@ -183,7 +242,7 @@ def main():
         k = to_geojson(geom) + json.dumps(props, sort_keys=True)
         f = store.setdefault(k, {"type": "Feature", "properties": {**props, "steps": []}, "geometry": json.loads(to_geojson(geom))})
         f["properties"]["steps"].append(i)
-    for i, (d, cells, front, demarc, border, cert) in enumerate(states):
+    for i, (d, cells, front, demarc, border, cert) in states:
         for g, s, st, name in cells:
             put(feats, g, {"side": s, "status": st, "name": name}, i)
         for s, g, *own in front:

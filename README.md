@@ -1,6 +1,6 @@
 # Europe at War: a 3D atlas
 
-A scroll-driven 3D map of the Second World War in Europe. It currently covers September 1939 to June 1940: Poland, the Winter War, Norway, Dunkirk and the fall of France.
+A scroll-driven 3D map of the Second World War in Europe. It currently covers September 1939 to December 1940: Poland, the Winter War, Norway, the fall of France, the Battle of Britain, the Blitz, Greece and the Western Desert, with two steps on the war in Asia.
 
 Scroll to follow the story, or use the timeline. Drag, pinch or Ctrl/⌘ + scroll to explore, then press **Resume story** to return.
 
@@ -51,6 +51,11 @@ The finished 3D models are included. Rebuilding them needs Blender 5.3 and a War
 - **Norway and France, 1940:** the 21 May and 26 May lines are traced from US Military Academy maps. The German-held areas in Norway, the 14 June line and France's demarcation line are drawn by hand from town positions. Army sizes are estimates from division counts.
 - **Ships** are simple models. At Scapa Flow, in Jøssingfjord and in the Oslofjord they are true to size but closer together than they were. In the River Plate, Norway and Dunkirk scenes they are greatly enlarged and their positions are simplified.
 - **The Dunkirk beach scene** is an illustration. Soldiers and small boats are enlarged and far fewer than there were, the waiting ships are moved closer to shore, and the beach is drawn at a simplified width.
+- **China, 1939 and 1940:** the occupied area is a rough outline drawn from the dates cities were captured. Japan really controlled mostly cities and railways inside it. Japan is coloured as Axis throughout, although it only signed the pact in September 1940.
+- **Greece, Albania and Egypt, 1940:** the lines are traced from published campaign maps, and army sizes are estimates.
+- **Aircraft** are simple models, greatly enlarged and flying lower and closer together than they did. Their routes are invented to show what happened.
+- **The night raids on London and Coventry** are illustrations. Fires and searchlights are placed by eye. Westminster and Coventry Cathedral are simplified models built in code.
+- **The Pindus scene** uses real terrain, but the trees, soldiers and mules are much enlarged and placed by eye.
 - **Plain buildings** follow today's streets, not 1939's.
 
 ## Credits

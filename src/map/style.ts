@@ -1,9 +1,10 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
 import { SIDE } from '../sides'
 import { CITIES } from './places'
+import { MODELS } from '../three/models'
 
 const TERRAIN = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
-const sideColor = (k: 'color' | 'deep'): any => ['match', ['get', 'side'], 'axis', SIDE.axis[k], 'allied', SIDE.allied[k], 'soviet', SIDE.soviet[k], 'finland', SIDE.finland[k], SIDE.neutral[k]]
+const sideColor = (k: 'color' | 'deep'): any => ['match', ['get', 'side'], 'axis', SIDE.axis[k], 'allied', SIDE.allied[k], 'soviet', SIDE.soviet[k], 'finland', SIDE.finland[k], 'china', SIDE.china[k], SIDE.neutral[k]]
 const none: any = ['==', ['get', 'side'], 'nobody'] // matches nothing until a date is shown
 
 /** Two copies ("a" and "b") of every dated layer, so one can fade in while the other fades out. */
@@ -61,6 +62,7 @@ export function makeStyle(): StyleSpecification {
       osm('grass', 'landcover', { type: 'fill', minzoom: 9, filter: ['==', ['get', 'class'], 'grass'], paint: { 'fill-color': '#cbd8b0', 'fill-opacity': 0.8 } }),
       osm('sand', 'landcover', { type: 'fill', minzoom: 10, filter: ['==', ['get', 'class'], 'sand'], paint: { 'fill-color': '#ead9ae' } }),
       ...SLOTS.flatMap(dated),
+      { id: 'snow', type: 'background', minzoom: 9, paint: { 'background-color': '#f3f6f7', 'background-opacity': 0, 'background-opacity-transition': fade } },
       { id: 'hills', type: 'hillshade', source: 'shade', maxzoom: 14, paint: { 'hillshade-exaggeration': 0.42, 'hillshade-shadow-color': '#4d4636', 'hillshade-highlight-color': '#fffaf0', 'hillshade-accent-color': '#6b6350', 'hillshade-illumination-direction': 325 } },
       osm('water', 'water', { type: 'fill', paint: { 'fill-color': '#a4c8dc' } }),
       osm('rivers', 'waterway', { type: 'line', minzoom: 5, filter: ['==', ['get', 'class'], 'river'], paint: { 'line-color': '#a4c8dc', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 10, 3] } }),
@@ -70,9 +72,9 @@ export function makeStyle(): StyleSpecification {
       { id: 'attacks', type: 'fill', source: 'attacks', maxzoom: 10, paint: { 'fill-color': sideColor('deep'), 'fill-opacity': 0, 'fill-opacity-transition': fade } },
       osm('blocks', 'building', {
         type: 'fill-extrusion', minzoom: 13.2,
-        // the hand-made Old Town replaces these blocks around the castle, as the model does the Eiffel Tower
+        // hand-made models replace these blocks
         filter: ['all', ['!', ['has', 'hide_3d']], ['>', ['distance', { type: 'Point', coordinates: [21.0128, 52.2486] }], 380],
-          ['>', ['distance', { type: 'Point', coordinates: [2.29448, 48.85837] }], 70]],
+          ...Object.values(MODELS).map((m): any => ['>', ['distance', m.replaces], m.clear])],
         paint: {
           'fill-extrusion-color': '#e6e0d3', 'fill-extrusion-color-transition': fade, 'fill-extrusion-vertical-gradient': true,
           'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13.2, 0, 14.2, ['min', 25, ['coalesce', ['get', 'render_height'], 8]]],

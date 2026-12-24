@@ -28,7 +28,7 @@ export function drawStory(root: HTMLElement) {
     const card = el('section', { className: 'step' }, el('article', {},
       ...(i === 0 ? [el('h1', {}, 'Europe at War, 1939–40')] : []),
       el('p', { className: 'date' }, s.date), el('h2', {}, s.title),
-      ...(s.photos ? [el('div', { className: 'photos' }, figure(s.photos[0]))] : []), ...s.body.map((t) => el('p', {}, t)),
+      ...(s.photos?.length ? [el('div', { className: 'photos' }, figure(s.photos[0]))] : []), ...s.body.map((t) => el('p', {}, t)),
       ...(s.photos?.[1] ? [el('div', { className: 'photos more' }, ...s.photos.slice(1).map(figure))] : []),
       ...(s.also ? [el('h3', {}, 'Also around this time'), el('dl', {}, ...s.also.flatMap(([when, what]) => [el('dt', {}, when), el('dd', {}, what)]))] : []),
       ...(i === 0 ? [el('p', { className: 'hint' }, 'Scroll to follow the story. Drag, pinch or Ctrl/⌘ + scroll to explore the map.')] : []), src))
@@ -49,7 +49,7 @@ export function drawTimeline(root: HTMLElement, go: (i: number) => void) {
   const names = [...new Set(STEPS.map((s) => s.date.split(' ')[2]))]
   years = names.map((name) => {
     const own = STEPS.map((s, i) => ({ s, i })).filter(({ s }) => s.date.endsWith(name))
-    const first = new Date(own[0].s.date + ' UTC'), end = day(own.at(-1)!.s.date) + 4
+    const first = new Date(own[0].s.date + ' UTC'), end = day(own.at(-1)!.s.date) + 8
     const month1 = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1) / DAY, start = month1 - 2, span = end - start
     const stops: Stop[] = [], track = el('div', { className: 'track' }), done = el('i', { className: 'done' })
     track.style.setProperty('--days', String(span))
@@ -67,6 +67,7 @@ export function drawTimeline(root: HTMLElement, go: (i: number) => void) {
       b.addEventListener('click', () => go(i)); track.append(b)
       stops.push({ b, first: i, last: i })
     }
+    track.style.minWidth = `${Math.max(820, stops.length * 56)}px` // room for every date
     const tab = el('button', { type: 'button', title: `Go to ${name}` }, name)
     tab.addEventListener('click', () => go(own[0].i)); tabs.append(tab)
     const view = el('div', { className: 'scroller', hidden: true }, track); root.append(view)

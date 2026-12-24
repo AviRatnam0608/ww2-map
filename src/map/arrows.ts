@@ -4,7 +4,7 @@ import type { Thrust } from '../story/steps'
 
 type P = [number, number]
 /** A tapering arrow, in degrees, following a smooth curve through the given points. */
-function arrow({ side, path }: Thrust): Feature<Polygon> {
+function arrow({ side, path, size = 1 }: Thrust): Feature<Polygon> {
   const k = Math.cos((path[0][1] * Math.PI) / 180) // make east-west and north-south distances equal
   const q = path.map(([x, y]): P => [x * k, y])
   const at = (i: number) => q[Math.max(0, Math.min(q.length - 1, i))]
@@ -15,7 +15,7 @@ function arrow({ side, path }: Thrust): Feature<Polygon> {
   }
   const tip = at(q.length - 1)
   const long = q.slice(1).reduce((d, p, i) => d + Math.hypot(p[0] - q[i][0], p[1] - q[i][1]), 0)
-  const head = Math.min(0.2, long * 0.32), wide = head * 0.6
+  const head = Math.min(0.2 * size, long * 0.32), wide = head * 0.6
   const body = line.filter((p) => Math.hypot(p[0] - tip[0], p[1] - tip[1]) > head)
   const left: P[] = [], right: P[] = []
   body.forEach((p, i) => {

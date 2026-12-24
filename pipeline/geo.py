@@ -10,6 +10,7 @@ from shapely.ops import linemerge, polygonize, transform, unary_union
 ROOT = pathlib.Path(__file__).parent
 CACHE = ROOT / "cache"
 FRAME = box(-12, 29, 50, 71)
+ASIA = box(70, -12, 155, 56)
 LCC = "+proj=lcc +lat_0=0 +lon_0=15 +lat_1=45 +lat_2=60 +a=6378137 +rf=298.257223563"
 
 # The 14 cities drawn on every map, in the order their circles appear.
@@ -30,9 +31,9 @@ def polys(g):
     return unary_union([p for p in getattr(g, "geoms", []) if p.geom_type in ("Polygon", "MultiPolygon")])
 
 
-def assemble(i):
+def assemble(i, frame=FRAME):
     """OHM relation -> polygon clipped to the map frame. Cached as WKB."""
-    out = CACHE / "wkb" / f"{i}.wkb"
+    out = CACHE / ("wkb" if frame is FRAME else "wkb_asia") / f"{i}.wkb"
     if out.exists():
         return from_wkb(out.read_bytes())
     el = json.loads((CACHE / "ohm" / f"{i}.json").read_text())
@@ -46,22 +47,22 @@ def assemble(i):
     def area(ls):
         return unary_union([make_valid(p) for p in polygonize(unary_union(ls))]) if ls else Polygon()
     g = polys(make_valid(area(ways["outer"]).difference(area(ways["inner"]))))
-    g = polys(make_valid(g.intersection(FRAME)))
+    g = polys(make_valid(g.intersection(frame)))
     out.parent.mkdir(exist_ok=True)
     out.write_bytes(to_wkb(g))
     return g
 
 
-def land():
-    out = CACHE / "land.wkb"
+def land(frame=FRAME):
+    out = CACHE / ("land.wkb" if frame is FRAME else "land_asia.wkb")
     if out.exists():
         return from_wkb(out.read_bytes())
     gs = []
     for n in ("ne_10m_land", "ne_10m_minor_islands"):
         for f in json.loads((CACHE / f"{n}.geojson").read_text())["features"]:
             g = shape(f["geometry"])
-            if g.intersects(FRAME):
-                gs.append(make_valid(g).intersection(FRAME))
+            if g.intersects(frame):
+                gs.append(make_valid(g).intersection(frame))
     g = polys(unary_union(gs))
     out.write_bytes(to_wkb(g))
     return g

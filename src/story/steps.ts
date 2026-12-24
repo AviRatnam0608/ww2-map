@@ -1,15 +1,39 @@
 import type { Side } from '../sides'
+import type { PlaneKind } from '../three/planes'
 import type { ShipKind } from '../three/ships'
 
 export interface Army { id: string; name: string; side: Side; at: [number, number]; men: number; facing: number }
 export interface Photo { file: string; size: [number, number]; alt: string; caption: string; credit: string; /** file name on Wikimedia Commons */ page: string; /** part to keep when cropped, as a CSS object-position */ focus?: string }
 /** One line of advance: a smooth curve through the points, tail first. */
-export interface Thrust { side: Side; path: [number, number][]; /** starts at sea, on nobody's ground */ sea?: boolean }
+export interface Thrust { side: Side; path: [number, number][]; /** starts at sea, on nobody's ground */ sea?: boolean; /** larger arrowhead, for maps of whole continents */ size?: number }
 /** A ship. px enlarges it to that many pixels at the step's own zoom, fixed to the map from there; without it the ship is true to size. */
 export interface Vessel { name: string; kind: ShipKind; side: Side; at: [number, number]; heading: number; px?: number; moving?: boolean; burning?: boolean; sinking?: boolean; /** compass bearing of its target */ firing?: number }
 export interface Fleet { anchor: [number, number]; /** in an inlet, or too near the shore, for the border data, which counts it as land */ inshore?: boolean; ships: Vessel[]; torpedoes?: { from: [number, number]; to: [number, number] }[] }
 /** Troops queuing off a beach, with small boats shuttling to the fleet. Metres along the shore, except where noted. */
 export interface Beach { shore: [number, number]; /** compass bearing straight out to sea */ sea: number; queues: number[]; /** which ship of the fleet serves each queue */ ships: number[] }
+/** Aircraft following a path of [lon, lat, height in metres]. */
+export interface Flight {
+  kind: PlaneKind; side: Side; count: number; path: [number, number, number][]
+  /** seconds for one trip along the path */ period: number
+  /** goes round and round; otherwise each trip starts again from the beginning */ loop?: boolean
+  phase?: number; /** true size times this */ scale?: number; /** or this many pixels long at the step's own zoom */ px?: number
+  /** distance between aircraft, in their own lengths */ gap?: number; /** one behind another instead of in a V */ trail?: boolean
+  vapour?: boolean; burning?: boolean; firing?: boolean; bank?: number
+}
+export interface Air {
+  at: [number, number]; flights?: Flight[]
+  /** darkness from 0 to 1 */ night?: number
+  /** [lon, lat, size in metres] */ fires?: [number, number, number][]
+  /** searchlights: [lon, lat, length in metres] */ lights?: [number, number, number][]
+  flak?: { at: [number, number]; reach: number; low: number; high: number; n: number; size: number }
+}
+/** A landscape close up: woods, snow and troops on the real terrain. Sizes in metres. */
+export interface Wild {
+  at: [number, number]; trees: { n: number; reach: number; tall: number; /** none grow above this height */ line: number }
+  /** snow cover from 0 to 1 */ snow?: number; /** height of a soldier, much enlarged */ tall: number
+  groups: { side: Side; at: [number, number]; n: number; wide: number; facing: number }[]
+  /** troops on the march; every so many of them is a pack mule */ columns: { side: Side; path: [number, number][]; n: number; mules?: number }[]
+}
 export interface Step {
   id: string
   /** which map state to show; must exist in control.json */
@@ -22,12 +46,14 @@ export interface Step {
   attacks?: Thrust[]
   fleet?: Fleet
   beach?: Beach
+  air?: Air
+  wild?: Wild
   /** related events worth a line but not a step of their own: [when, what] */
   also?: [string, string][]
   /** short caution shown over the map */
   note?: string
   /** which part of the world the reader can roam at this step */
-  region?: 'plate'
+  region?: 'plate' | 'asia'
   photos?: Photo[]
   /** gives a step its own button beside its date */
   button?: string
@@ -84,6 +110,20 @@ const PHOTO = {
   leaving: { file: 'france-embark', size: [900, 671], alt: 'A crowd of soldiers with packs and rifles on a quayside', caption: 'British troops board ships to leave France, June 1940.', credit: 'Press agency / Imperial War Museums, public domain', page: 'Dunkirk and the Retreat From France 1940 HU104600.jpg' },
   tour: { file: 'hitler-paris', size: [615, 900], alt: 'Three men in uniform stand on a terrace with the Eiffel Tower behind them', caption: 'Hitler in Paris, 23 June 1940, with Albert Speer (left) and Arno Breker (right).', credit: 'Attributed to Heinrich Hoffmann, public domain', page: 'Hitler in Paris, 23 June 1940.jpg', focus: '50% 88%' },
   carriage: { file: 'armistice-carriage', size: [900, 675], alt: 'Soldiers work around a wooden railway carriage among trees', caption: 'The 1918 railway carriage is moved into place for the signing, June 1940.', credit: 'From a German wartime magazine, public domain', page: 'Fochs Railway Car Second Time Around 1940.jpg' },
+  wuhan: { file: 'wuhan-1938', size: [592, 371], alt: 'Three soldiers crouch around a machine gun on stony ground', caption: 'Chinese machine gunners defend Wuhan in 1938. The city fell that October.', credit: 'Tang Guqiao, public domain', page: 'Wuhan 1938.jpg' },
+  khalkhin: { file: 'khalkhin-gol', size: [900, 559], alt: 'Four tanks on a grassy slope', caption: 'Soviet tanks at Khalkhin Gol, 1939.', credit: 'Unknown Soviet photographer, public domain', page: 'Khalkhin Gol Soviet tanks 1939.jpg' },
+  observer: { file: 'air-observer', size: [900, 668], alt: 'A man in a helmet looks through binoculars from a rooftop, with St Paul’s Cathedral behind him', caption: 'A spotter watches for aircraft from a London roof during the Battle of Britain.', credit: 'US National Archives, public domain', page: 'Battle of britain air observer.jpg' },
+  contrails: { file: 'contrails', size: [900, 648], alt: 'White vapour trails twist across a dark sky', caption: 'Vapour trails left by a dogfight, 18 September 1940.', credit: 'Lt L. A. Puttnam, War Office, public domain', page: 'British and German aircraft a dog fight.jpg' },
+  polish: { file: 'squadron-303', size: [900, 656], alt: 'Pilots in life jackets walk away from a fighter plane', caption: 'Pilots of No. 303 (Polish) Squadron with one of their Hurricanes, October 1940.', credit: 'S. A. Devon, Royal Air Force, public domain', page: 'Pilots of No. 303 (Polish) Squadron RAF with one of their Hawker Hurricanes, October 1940. CH1535.jpg' },
+  docks: { file: 'london-docks', size: [900, 584], alt: 'A huge cloud of smoke rises behind Tower Bridge', caption: 'Smoke rises from the London docks, 7 September.', credit: 'New York Times Paris Bureau, public domain', page: 'London Blitz 791940.jpg' },
+  aldwych: { file: 'aldwych', size: [800, 534], alt: 'People sleep under blankets along the platform and tracks of a station', caption: 'Londoners shelter in Aldwych Underground station, 1940.', credit: 'Ministry of Information, public domain', page: 'The London Underground As Air Raid Shelter, London, England, 1940 D1675.jpg' },
+  signing: { file: 'tripartite-pact', size: [900, 623], alt: 'Men in uniform and dark suits around a long table in a grand hall', caption: 'The pact is signed in Berlin. Seated from left: Saburō Kurusu of Japan, Galeazzo Ciano of Italy, and Hitler.', credit: 'Heinrich Hoffmann, public domain', page: 'Signing ceremony for the Axis Powers Tripartite Pact.jpg' },
+  langson: { file: 'lang-son', size: [900, 635], alt: 'Soldiers with Japanese flags ride in the back of a truck', caption: 'Japanese troops advance towards Lạng Sơn, September 1940.', credit: 'Unknown photographer, public domain', page: 'Japanese advance to Lang Son1940.jpg' },
+  kalpaki: { file: 'kalpaki', size: [700, 496], alt: 'A soldier with a rifle sits on a small wrecked tank', caption: 'A Greek soldier on a captured Italian light tank, early November 1940.', credit: 'Unknown photographer, Athens War Museum, public domain', page: 'Greek soldier Kalpaki 1940.jpg' },
+  cavour: { file: 'cavour', size: [800, 542], alt: 'The masts and funnels of a warship stand above calm water', caption: 'Conte di Cavour after the attack, resting on the harbour floor.', credit: 'Unknown photographer, Imperial War Museums, public domain', page: 'The Italian battleship CONTE DI CAVOUR after the attack. Only her funnels and super-structure remain above the water.jpg' },
+  ruins: { file: 'coventry-cathedral', size: [800, 768], alt: 'A drawing of roofless church walls, a tower and heaps of rubble', caption: 'Inside the ruined cathedral, drawn by the war artist Randolph Schwabe.', credit: 'Randolph Schwabe, public domain', page: 'Coventry Cathedral, November 1940.jpg' },
+  matilda: { file: 'matilda', size: [900, 815], alt: 'A heavy tank crosses flat, stony desert', caption: 'A British Matilda tank in the desert, 19 December 1940.', credit: 'Capt G. Keating, War Office, public domain', page: 'Matilda Compass.jpg' },
+  captives: { file: 'compass-prisoners', size: [900, 681], alt: 'A column of prisoners stretches to the horizon', caption: 'Italian prisoners captured at Bardia in Libya, 6 January 1941.', credit: 'Capt G. Keating, War Office, public domain', page: 'Italian soldiers taken prisoner during Operation Compass.jpg' },
 } satisfies Record<string, Photo>
 
 // German strengths on 1 September are Kennedy's (p. 77). He counts another 276,000 men held back
@@ -167,6 +207,20 @@ export const STEPS: Step[] = [
       go('axis', [21.8, 53.35], [22.35, 53.1], [22.75, 52.65]), go('axis', [21.75, 50.0], [22.3, 49.95], [23.1, 49.9]),
     ],
     sources: [KENNEDY, ATLAS, wiki('Battle_of_the_Bzura')],
+  },
+  {
+    id: 'asia', state: '1939-09-16', date: '16 September 1939', title: 'Meanwhile in Asia',
+    body: ['Europe’s war is two weeks old. China’s has lasted more than two years. Japan took Manchuria in 1931 and launched a full invasion in July 1937. It now holds Beijing, Shanghai, Nanjing and most of the coast. After taking Nanjing, its troops murdered at least 100,000 people, and by many estimates more than 200,000.',
+      'China fights on from Chongqing, deep inland, under heavy bombing. Inside the occupied area Japan mostly controls the cities and railways, and guerrillas are active in much of the countryside.',
+      'Today a ceasefire also ends an undeclared war on the Mongolian border, where the Red Army under Georgy Zhukov has crushed a Japanese force at Khalkhin Gol. Japan will later look south for new conquests instead. The next day, Soviet troops march into Poland.'],
+    camera: { center: [116.5, 35.5], zoom: 3.75, pitch: 22, bearing: 0, phoneZoom: 2.9 }, armies: [], castle: 'burning', region: 'asia',
+    attacks: [
+      { side: 'axis', size: 9, path: [[115.6, 28.75], [114.5, 28.75], [113.4, 28.35]] }, { side: 'axis', size: 9, path: [[113.5, 29.75], [113.2, 29.0], [113.0, 28.35]] },
+      { side: 'soviet', size: 9, path: [[114.4, 48.6], [116.6, 48.1], [118.6, 47.75]] },
+    ],
+    note: 'Front lines in China are rough estimates.',
+    photos: [PHOTO.wuhan, PHOTO.khalkhin],
+    sources: [wiki('Second_Sino-Japanese_War'), wiki('Nanjing_Massacre'), wiki('Bombing_of_Chongqing'), wiki('Battles_of_Khalkhin_Gol')],
   },
   {
     id: 'soviets', state: '1939-09-17', date: '17 September 1939', title: 'The Soviet Union invades from the east',
@@ -501,5 +555,199 @@ export const STEPS: Step[] = [
     ],
     photos: [PHOTO.carriage],
     sources: [WEST(15), wiki('Armistice_of_22_June_1940'), wiki('Appeal_of_18_June'), wiki('Occupation_of_the_Baltic_states'), wiki('German_occupation_of_the_Channel_Islands')],
+  },
+  {
+    id: 'britain', state: '1940-07-10', date: '10 July 1940', title: 'The Battle of Britain begins',
+    body: ['Britain now faces Germany without a major ally in Europe. To invade, Hitler first needs control of the air. The German air force, the Luftwaffe, starts by attacking ships in the Channel.',
+      'Radar stations along the coast spot raids as they form up over France. Controllers on the ground then send fighters to meet them, so the smaller Royal Air Force wastes little effort searching.',
+      'Of almost 3,000 airmen who fly for the RAF in this battle, about one in five comes from abroad. The largest group is Polish.'],
+    camera: { center: [0.7, 50.6], zoom: 6.7, pitch: 50, bearing: 0, phoneZoom: 5.6 }, armies: [], castle: 'burned',
+    air: {
+      at: [0.7, 50.7],
+      flights: [
+        { kind: 'heinkel', side: 'axis', count: 5, px: 52, period: 34, gap: 1.35, path: [[2.7, 50.2, 16000], [1.7, 50.75, 17000], [1.0, 51.1, 17000], [0.2, 51.45, 17000]] },
+        { kind: 'heinkel', side: 'axis', count: 3, px: 52, period: 38, phase: 0.45, gap: 1.35, path: [[-1.0, 49.2, 16000], [-1.1, 50.0, 17000], [-1.2, 50.6, 17000], [-1.35, 51.1, 17000]] },
+        { kind: 'messerschmitt', side: 'axis', count: 4, px: 38, period: 30, phase: 0.2, trail: true, gap: 2.2, path: [[2.6, 50.6, 27000], [1.9, 51.0, 28000], [1.2, 51.35, 27000], [0.9, 51.0, 26000], [1.5, 50.4, 26000]] },
+        { kind: 'spitfire', side: 'allied', count: 4, px: 38, period: 22, loop: true, trail: true, gap: 2.4, path: [[0.1, 51.35, 24000], [0.9, 51.25, 26000], [1.5, 50.95, 24000], [0.9, 50.7, 22000], [0.2, 50.95, 23000]] },
+        { kind: 'spitfire', side: 'allied', count: 3, px: 38, period: 24, phase: 0.4, loop: true, trail: true, gap: 2.4, path: [[-1.7, 51.0, 23000], [-1.0, 50.85, 26000], [-0.7, 50.45, 23000], [-1.4, 50.3, 22000]] },
+      ],
+    },
+    note: 'Aircraft are hugely enlarged, and their routes simplified.',
+    also: [
+      ['3 July', 'Britain attacks the French fleet at Mers-el-Kébir in Algeria, to keep it out of German hands. Almost 1,300 French sailors are killed by their former allies.'],
+      ['16 July', 'Hitler orders plans for an invasion of Britain, codenamed Sea Lion.'],
+      ['3–6 August', 'The Soviet Union annexes Lithuania, Latvia and Estonia.'],
+    ],
+    photos: [PHOTO.observer],
+    sources: [wiki('Battle_of_Britain'), wiki('Attack_on_Mers-el-Kébir')],
+  },
+  {
+    id: 'dogfight', state: '1940-08-13', date: '13 August 1940', title: 'Eagle Day over Kent',
+    body: ['The Luftwaffe launches its main attack on the RAF itself: its airfields, radar stations and factories. Bad weather and poor information spoil the first day.',
+      'For weeks, fighters twist and turn over southern England while people watch from the ground. The German Messerschmitts have fuel for only a short time over England. British pilots who bail out can be back in the air the same day.',
+      'By mid-September both sides have lost heavily, but the RAF has not been beaten.'],
+    camera: { center: [1.362, 51.140], zoom: 13.7, pitch: 72, bearing: 58, phoneZoom: 13.1 }, armies: [], castle: 'burned',
+    air: {
+      at: [1.365, 51.142],
+      flights: [
+        { kind: 'heinkel', side: 'axis', count: 5, scale: 16, period: 46, gap: 1.35, path: [[1.3735, 51.1233, 1090], [1.3643, 51.1335, 1090], [1.3530, 51.1439, 1090], [1.3424, 51.1546, 1090]] },
+        { kind: 'heinkel', side: 'axis', count: 1, scale: 16, period: 34, phase: 0.55, burning: true, path: [[1.3546, 51.1424, 910], [1.3582, 51.1353, 830], [1.3617, 51.1293, 540], [1.3649, 51.1252, 30]] },
+        { kind: 'messerschmitt', side: 'axis', count: 1, scale: 18, period: 17, loop: true, vapour: true, path: [[1.3358, 51.1409, 740], [1.3458, 51.1384, 1040], [1.3461, 51.1322, 890], [1.3370, 51.1312, 570], [1.3314, 51.1360, 570]] },
+        { kind: 'spitfire', side: 'allied', count: 1, scale: 18, period: 17, phase: -0.1, loop: true, vapour: true, firing: true, path: [[1.3358, 51.1409, 740], [1.3458, 51.1384, 1040], [1.3461, 51.1322, 890], [1.3370, 51.1312, 570], [1.3314, 51.1360, 570]] },
+        { kind: 'spitfire', side: 'allied', count: 1, scale: 18, period: 19, phase: 0.4, loop: true, vapour: true, path: [[1.3506, 51.1345, 590], [1.3594, 51.1316, 910], [1.3568, 51.1258, 790], [1.3472, 51.1252, 510], [1.3445, 51.1305, 450]] },
+        { kind: 'messerschmitt', side: 'axis', count: 1, scale: 18, period: 19, phase: 0.3, loop: true, vapour: true, firing: true, path: [[1.3506, 51.1345, 590], [1.3594, 51.1316, 910], [1.3568, 51.1258, 790], [1.3472, 51.1252, 510], [1.3445, 51.1305, 450]] },
+        { kind: 'spitfire', side: 'allied', count: 3, scale: 18, period: 38, phase: 0.2, gap: 1.8, vapour: true, path: [[1.3521, 51.1584, 710], [1.3584, 51.1471, 790], [1.3710, 51.1361, 910], [1.3855, 51.1248, 990]] },
+      ],
+    },
+    note: 'Aircraft are enlarged and fly closer together than they did.',
+    also: [
+      ['20 August', 'Churchill praises the airmen in Parliament: never, he says, was “so much owed by so many to so few”.'],
+      ['25 August', 'British bombers attack Berlin after bombs fall on London.'],
+      ['30 August', 'Germany and Italy make Romania hand northern Transylvania to Hungary, a decision known as the Second Vienna Award.'],
+    ],
+    photos: [PHOTO.contrails, PHOTO.polish],
+    sources: [wiki('Adlertag'), wiki('Battle_of_Britain'), wiki('Second_Vienna_Award')],
+  },
+  {
+    id: 'blitz', state: '1940-09-07', date: '7 September 1940', title: 'The Blitz',
+    body: ['Late in the afternoon the Luftwaffe turns on London. The docks in the East End burn, and the fires guide more bombers in after dark. London is bombed on 56 of the next 57 days and nights.',
+      'People sleep in cellars, garden shelters and Underground stations. By late September about 177,000 spend a night in the Underground. All street lights are out, and Big Ben’s clock faces go unlit.',
+      'The raids on British cities last until May 1941 and kill more than 40,000 civilians. But turning on London has given the RAF’s airfields time to recover. On 17 September Hitler puts off the invasion indefinitely.'],
+    camera: { center: [-0.1222, 51.5002], zoom: 15.5, pitch: 70, bearing: 52, phoneZoom: 14.5 }, armies: [], castle: 'burned',
+    air: {
+      at: [-0.122, 51.501], night: 0.7,
+      flights: [
+        { kind: 'heinkel', side: 'axis', count: 5, scale: 6, period: 44, gap: 1.5, path: [[-0.1096, 51.4938, 290], [-0.1152, 51.4990, 290], [-0.1215, 51.5040, 290], [-0.1271, 51.5092, 290]] },
+        { kind: 'heinkel', side: 'axis', count: 3, scale: 6, period: 48, phase: 0.5, gap: 1.5, path: [[-0.0986, 51.4946, 330], [-0.1066, 51.5009, 330], [-0.1155, 51.5080, 330], [-0.1244, 51.5151, 330]] },
+      ],
+      fires: [[-0.1118, 51.5040, 20], [-0.1065, 51.5012, 24], [-0.099, 51.5075, 34], [-0.093, 51.511, 42], [-0.088, 51.506, 38], [-0.079, 51.5085, 50], [-0.07, 51.504, 58], [-0.062, 51.508, 64], [-0.1035, 51.503, 24], [-0.052, 51.503, 75], [-0.0465, 51.508, 75]],
+      lights: [[-0.1175, 51.5075, 1100], [-0.111, 51.5005, 1100], [-0.1215, 51.4955, 1000], [-0.105, 51.509, 1100], [-0.128, 51.508, 1000]],
+      flak: { at: [-0.108, 51.509], reach: 650, low: 190, high: 390, n: 26, size: 12 },
+    },
+    note: 'Fires and aircraft are illustrations. Most buildings shown are modern.',
+    also: [['15 September', 'The RAF breaks up the largest daylight raids on London. Britain still marks the date as Battle of Britain Day.']],
+    photos: [PHOTO.docks, PHOTO.aldwych],
+    sources: [wiki('The_Blitz'), wiki('Battle_of_Britain_Day')],
+  },
+  {
+    id: 'pact', state: '1940-09-27', date: '27 September 1940', title: 'Meanwhile in Asia: Japan joins the Axis',
+    body: ['Germany’s victories have left the French and Dutch colonies in Asia almost undefended. Japan moves in. After a short fight at Lạng Sơn, its troops enter the north of French Indochina, cutting the railway that carried supplies to China.',
+      'In Berlin, Japan signs the Tripartite Pact with Germany and Italy. Each promises to help the others if they are attacked by a country not yet in the war. The warning is aimed at the United States.',
+      'Washington answers by ending exports of scrap iron and steel to Japan. The two countries are on a path that leads to Pearl Harbor.'],
+    camera: { center: [113.5, 28.5], zoom: 3.95, pitch: 22, bearing: 0, phoneZoom: 3 }, armies: [], castle: 'burned', region: 'asia',
+    attacks: [{ side: 'axis', size: 8, path: [[108.3, 22.7], [107.3, 22.2], [106.0, 21.3]] }, { side: 'axis', size: 8, sea: true, path: [[108.3, 20.1], [107.5, 20.35], [106.75, 20.75]] }],
+    note: 'Front lines in China are rough estimates.',
+    also: [
+      ['June', 'Japan takes Yichang, on the Yangtze, and uses it as a base for bombing Chongqing.'],
+      ['20 August', 'Chinese Communist forces open the Hundred Regiments Offensive against railways and garrisons in the north.'],
+    ],
+    photos: [PHOTO.signing, PHOTO.langson],
+    sources: [wiki('Japanese_invasion_of_French_Indochina'), wiki('Tripartite_Pact'), wiki('Hundred_Regiments_Offensive')],
+  },
+  {
+    id: 'greece', state: '1940-10-28', date: '28 October 1940', title: 'Italy invades Greece',
+    body: ['Mussolini wants a victory of his own. Before dawn, Italy’s ambassador hands the Greek leader, Ioannis Metaxas, an ultimatum. Metaxas replies: “Then it is war.”',
+      'Italian troops cross from Albania, which Italy has held since 1939. They expect an easy campaign. Rain, mud, steep mountains and a determined Greek army are waiting for them.'],
+    camera: { center: [20.9, 40.0], zoom: 7.5, pitch: 52, bearing: 0, phoneZoom: 6.6 }, castle: 'burned',
+    armies: [
+      a('iE', 'Italian Ciamuria Corps', 'axis', 20.15, 40.02, 40_000, 140), a('iJ', 'Julia Alpine Division', 'axis', 20.5, 40.25, 10_000, 130), a('iK', 'Italian Corizza Corps', 'axis', 20.75, 40.62, 40_000, 110),
+      a('gE', 'Greek 8th Division', 'allied', 20.72, 39.78, 20_000, 320), a('gM', 'Greek troops in Macedonia', 'allied', 21.4, 40.45, 30_000, 280),
+    ],
+    attacks: [go('axis', [20.25, 39.85], [20.42, 39.8], [20.55, 39.86]), go('axis', [20.6, 40.2], [20.8, 40.1], [21.0, 39.98]), go('axis', [20.05, 39.72], [20.2, 39.64], [20.3, 39.52])],
+    also: [
+      ['12 October', 'German troops have begun arriving in Romania, whose oilfields supply Hitler’s armies.'],
+      ['23 October', 'Hitler meets Spain’s dictator, Francisco Franco, but cannot bring him into the war.'],
+    ],
+    photos: [PHOTO.kalpaki],
+    sources: [wiki('Greco-Italian_War')],
+  },
+  {
+    id: 'pindus', state: '1940-11-03', date: '3 November 1940', title: 'Battle in the Pindus Mountains',
+    body: ['The Julia Division, Italy’s elite mountain troops, pushes 40 kilometres through the Pindus in icy rain and snow. Its goal is the pass at Metsovo, which would split the Greek army in two. It gets as far as the village of Vovousa.',
+      'Then Greek troops close in from the heights on every side. The Italians have outrun their supplies. They fight their way out, but lose about a fifth of their men.',
+      'No truck can reach this front. Women from the mountain villages carry food and ammunition up to the Greek lines, alongside pack mules. By 13 November the whole area is back in Greek hands.'],
+    camera: { center: [21.044, 39.951], zoom: 13.3, pitch: 68, bearing: 335, phoneZoom: 12.7 }, armies: [], castle: 'burned',
+    wild: {
+      at: [21.044, 39.955], snow: 0.62, tall: 62, trees: { n: 2600, reach: 3600, tall: 95, line: 2000 },
+      groups: [
+        { side: 'axis', at: [21.043, 39.953], n: 34, wide: 9, facing: 160 }, { side: 'allied', at: [21.026, 39.958], n: 26, wide: 9, facing: 95 }, { side: 'allied', at: [21.066, 39.958], n: 26, wide: 9, facing: 265 },
+      ],
+      columns: [
+        { side: 'allied', n: 22, mules: 3, path: [[21.062, 39.935], [21.066, 39.941], [21.064, 39.947], [21.068, 39.953], [21.067, 39.957]] },
+        { side: 'axis', n: 18, path: [[21.041, 39.956], [21.037, 39.962], [21.031, 39.968], [21.028, 39.976]] },
+      ],
+    },
+    note: 'Soldiers, mules and trees are much enlarged. Positions are simplified.',
+    sources: [wiki('Battle_of_Pindus'), wiki('Greco-Italian_War')],
+  },
+  {
+    id: 'taranto', state: '1940-11-11', date: '11 November 1940', title: 'Taranto: a fleet hit from the air',
+    body: ['Italy’s six battleships lie at anchor in Taranto. After dark, 21 slow Swordfish biplanes fly 270 kilometres from the British aircraft carrier HMS Illustrious.',
+      'Flying low over the water through heavy fire, they drop torpedoes adapted for the shallow harbour. Three battleships are hit: Littorio, Caio Duilio and Conte di Cavour. Two aircraft are lost.',
+      'It is the first time that ship-borne aircraft alone have crippled a fleet in harbour. Japanese officers study the raid closely before Pearl Harbor.'],
+    camera: { center: [17.2125, 40.4555], zoom: 15.1, pitch: 66, bearing: 48, phoneZoom: 14.2 }, armies: [], castle: 'burned',
+    fleet: {
+      anchor: [17.206, 40.455], inshore: true,
+      ships: [
+        { name: 'Littorio', kind: 'littorio', side: 'axis', at: [17.2085, 40.4535], heading: 330 }, { name: 'Vittorio Veneto', kind: 'littorio', side: 'axis', at: [17.2125, 40.4500], heading: 330 },
+        { name: 'Conte di Cavour', kind: 'cavour', side: 'axis', at: [17.2130, 40.4610], heading: 320, sinking: true, burning: true }, { name: 'Caio Duilio', kind: 'cavour', side: 'axis', at: [17.2175, 40.4570], heading: 330 },
+        { name: 'Giulio Cesare', kind: 'cavour', side: 'axis', at: [17.2215, 40.4535], heading: 330 }, { name: 'Andrea Doria', kind: 'cavour', side: 'axis', at: [17.2180, 40.4500], heading: 330 },
+      ],
+      torpedoes: [{ from: [17.2005, 40.4515], to: [17.2080, 40.4534] }, { from: [17.2035, 40.4575], to: [17.2125, 40.4608] }],
+    },
+    air: {
+      at: [17.206, 40.455], night: 0.62,
+      flights: [
+        { kind: 'swordfish', side: 'allied', count: 3, scale: 8, period: 24, gap: 2.6, trail: true, path: [[17.1907, 40.4538, 330], [17.1953, 40.4522, 130], [17.2005, 40.4515, 45], [17.2087, 40.4531, 110], [17.2157, 40.4541, 210], [17.2248, 40.4518, 380]] },
+        { kind: 'swordfish', side: 'allied', count: 3, scale: 8, period: 26, phase: 0.5, gap: 2.6, trail: true, path: [[17.1908, 40.4564, 360], [17.1975, 40.4567, 140], [17.2035, 40.4575, 45], [17.2113, 40.4603, 130], [17.2191, 40.4600, 280], [17.2275, 40.4549, 420]] },
+      ],
+      lights: [[17.2275, 40.4725, 900], [17.2235, 40.4655, 900], [17.2305, 40.4605, 900], [17.2320, 40.4530, 900]],
+      flak: { at: [17.209, 40.459], reach: 700, low: 150, high: 520, n: 30, size: 11 },
+    },
+    note: 'Ships are true to size. Aircraft are enlarged, and mooring places approximate.',
+    photos: [PHOTO.cavour],
+    sources: [wiki('Battle_of_Taranto')],
+  },
+  {
+    id: 'coventry', state: '1940-11-14', date: '14 November 1940', title: 'Coventry burns',
+    body: ['On a clear moonlit night, 515 German bombers are sent against Coventry, a centre of the arms industry. Aircraft guided by radio beams mark the target with fires.',
+      'The attack goes on until morning. It kills an estimated 568 people, destroys more than 4,300 homes and damages about two-thirds of the city’s buildings.',
+      'The medieval cathedral burns out, but its tower and spire still stand. Its ruins are kept today as a memorial.'],
+    camera: { center: [-1.5078, 52.4083], zoom: 16.4, pitch: 64, bearing: 35, phoneZoom: 15.7 }, armies: [], castle: 'burned',
+    air: {
+      at: [-1.5077, 52.408], night: 0.62,
+      flights: [
+        { kind: 'heinkel', side: 'axis', count: 5, scale: 3.2, period: 40, gap: 1.5, path: [[-1.5145, 52.4127, 250], [-1.5092, 52.4102, 250], [-1.5038, 52.4079, 250], [-1.4976, 52.4055, 250]] },
+      ],
+      fires: [[-1.5074, 52.40802, 9], [-1.5103, 52.4091, 15], [-1.5120, 52.4076, 18], [-1.5095, 52.4070, 13], [-1.5051, 52.4096, 17], [-1.5030, 52.4080, 18], [-1.5085, 52.4112, 21], [-1.5016, 52.4103, 24], [-1.5125, 52.4110, 24], [-1.5058, 52.4122, 26], [-1.4990, 52.4120, 30]],
+      lights: [[-1.4985, 52.4105, 600], [-1.5135, 52.4125, 600], [-1.5045, 52.4140, 600]],
+    },
+    note: 'Fires are illustrations. Most buildings shown are modern.',
+    also: [
+      ['5 November', 'Franklin Roosevelt wins a third term as US president.'],
+      ['15 November', 'In Warsaw the Germans seal off the ghetto. About 400,000 Jews are shut inside.'],
+      ['20–24 November', 'Hungary, Romania and Slovakia join the Tripartite Pact.'],
+    ],
+    photos: [PHOTO.ruins],
+    sources: [wiki('Coventry_Blitz'), wiki('Warsaw_Ghetto'), wiki('Tripartite_Pact')],
+  },
+  {
+    id: 'compass', state: '1940-12-09', date: '9 December 1940', title: 'Britain strikes back in the desert',
+    body: ['In September Italy sent an army from Libya into Egypt, aiming for the Suez Canal. It stopped after 95 kilometres and built a chain of fortified camps around Sidi Barrani.',
+      'Now about 36,000 British, Indian and other Commonwealth troops slip through a gap between the camps and attack from behind. Italian guns cannot stop their heavy Matilda tanks.',
+      'A raid planned to last five days becomes a two-month advance. By February 1941 the Italian army in eastern Libya has been destroyed, with more than 130,000 men taken prisoner. As the year ends, Italy is losing on two fronts, and Hitler will soon send help.'],
+    camera: { center: [25.9, 31.15], zoom: 7.7, pitch: 50, bearing: 0, phoneZoom: 6.7 }, castle: 'burned',
+    armies: [
+      a('i10', 'Italian 10th Army in the camps', 'axis', 25.62, 31.44, 50_000, 110), a('iL', 'Italian forces in Libya', 'axis', 24.45, 31.7, 100_000, 110),
+      a('wdf', 'Western Desert Force', 'allied', 26.55, 31.05, 36_000, 300),
+    ],
+    attacks: [go('allied', [26.3, 31.08], [25.9, 31.2], [25.75, 31.42]), go('allied', [26.25, 30.9], [25.65, 31.05], [25.4, 31.42]), go('allied', [26.65, 31.3], [26.45, 31.42], [26.22, 31.51])],
+    also: [
+      ['8 December', 'In Albania, Greek troops take Gjirokastër. They have pushed the Italians back across the border and hold the south of the country.'],
+      ['18 December', 'Hitler signs the order to prepare an invasion of the Soviet Union, codenamed Barbarossa.'],
+      ['29 December', 'A great fire raid burns much of the old City of London. The same day Roosevelt calls on the United States to be “the great arsenal of democracy”.'],
+    ],
+    photos: [PHOTO.matilda, PHOTO.captives],
+    sources: [wiki('Operation_Compass'), wiki('Greco-Italian_War'), wiki('Operation_Barbarossa')],
   },
 ]

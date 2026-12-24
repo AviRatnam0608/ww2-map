@@ -4,14 +4,15 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { SIDE, mix, type Side } from '../sides'
-import type { Army, Beach, Fleet, Step, Vessel } from '../story/steps'
+import type { Air, Army, Beach, Fleet, Step, Vessel, Wild } from '../story/steps'
+import { AirScene } from './air'
 import { BeachScene } from './beach'
-import { eiffel } from './eiffel'
 import { soldier } from './figures'
+import { MODELS, type Landmark } from './models'
 import { SHIP, ship, wake, type ShipKind } from './ships'
+import { WildScene } from './wild'
 
 export const CASTLE: [number, number] = [21.0149, 52.2479]
-export const TOWER: [number, number] = [2.29448, 48.85837]
 export const MEN_PER_FIGURE = 10_000
 const ANCHOR: [number, number] = [20, 52] // figures are placed relative to this, to keep numbers small
 const TINT: Record<string, number> = { wall: 0.22, roof: 0.88, detail: 0.06 }
@@ -36,9 +37,7 @@ export class AtlasLayer implements CustomLayerInterface {
   private side: Side = 'allied'
   private last = 0
   private sea = new THREE.Scene()
-  private paris = new THREE.Scene()
-  private tower?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>
-  private parisSide: Side = 'allied'
+  private marks = Object.values(MODELS).map((m): { m: Landmark; side: Side; scene: THREE.Scene; mesh?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> } => ({ m, side: 'neutral', scene: new THREE.Scene() }))
   private fleet?: Fleet
   private hulls: Hull[] = []
   private shapes: Partial<Record<ShipKind, THREE.BufferGeometry>> = {}
@@ -51,7 +50,8 @@ export class AtlasLayer implements CustomLayerInterface {
     this.map = map
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl as WebGL2RenderingContext, antialias: true })
     this.renderer.autoClear = false
-    for (const s of [this.town, this.field, this.sea, this.paris]) this.light(s)
+    for (const s of [this.town, this.field, this.sea, ...this.marks.map((k) => k.scene)]) this.light(s)
+    this.dark.frustumCulled = false; this.veil.add(this.dark)
     const puff = new THREE.IcosahedronGeometry(1, 1)
     this.smoke = new THREE.InstancedMesh(puff, new THREE.MeshLambertMaterial({ color: '#6d665f', transparent: true, opacity: 0.55, depthWrite: false }), 60)
     this.flames = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 3.4, 6), new THREE.MeshBasicMaterial({ color: '#ff8a2b' }), 26)
@@ -70,6 +70,7 @@ export class AtlasLayer implements CustomLayerInterface {
 
   /** Put a step's ships on the water, or clear them away. Enlarged ships get their size from the step's own zoom, then keep it on the map. */
   sail(fleet: Fleet | undefined, zoom: number) {
+    if (!this.map) return // not on the map yet
     for (const h of this.hulls) for (const m of [h.body, h.foam]) if (m) { this.sea.remove(m); (m.material as THREE.Material).dispose() }
     this.fleet = fleet
     const wide = THREE.MathUtils.clamp(this.map.getContainer().clientWidth / 1000, 0.6, 1)
@@ -186,11 +187,46 @@ export class AtlasLayer implements CustomLayerInterface {
     this.map.triggerRepaint()
   }
 
-  /** Colour the Eiffel Tower by who holds Paris. */
-  tintParis(side: Side) {
-    this.parisSide = side
-    this.tower?.material.color.set(side === 'neutral' ? '#ffffff' : mix('#ffffff', SIDE[side].color, 0.5)).multiplyScalar(1.25)
+  /** Colour each landmark by who holds the ground it stands on. */
+  tintMarks(holder: (at: [number, number]) => Side) {
+    for (const k of this.marks) { k.side = holder(k.m.at); this.tintMark(k) }
   }
+  private tintMark(k: (typeof this.marks)[number]) {
+    k.mesh?.material.color.set(k.side === 'neutral' ? '#ffffff' : mix('#ffffff', SIDE[k.side].color, k.m.tint)).multiplyScalar(1.25)
+  }
+
+  private sky?: { spec: Air; view: AirScene; reach: number }
+  /** Send up a step's aircraft, or clear them away. Enlarged ones get their size from the step's own zoom. */
+  fly(spec: Air | undefined, zoom: number) {
+    if (!this.map) return
+    this.gloom = spec?.night ?? 0
+    if (this.sky?.spec === spec) return
+    this.sky?.view.dispose(); this.sky = undefined
+    if (spec) {
+      const wide = THREE.MathUtils.clamp(this.map.getContainer().clientWidth / 1000, 0.6, 1)
+      const metres = 1 / (512 * 2 ** zoom * maplibregl.MercatorCoordinate.fromLngLat(spec.at).meterInMercatorCoordinateUnits())
+      this.sky = { spec, view: new AirScene(spec, (p) => this.metres(spec.at, p), (px) => px * wide * metres), reach: Math.max(0.5, 900 / 2 ** zoom) }
+    }
+    this.map.triggerRepaint()
+  }
+
+  private woods?: { spec: Wild; view: WildScene }
+  /** Plant the woods and troops of a nature scene, or clear them away. */
+  grow(spec: Wild | undefined) {
+    if (this.woods?.spec === spec) return
+    this.woods?.view.dispose(); this.woods = undefined
+    if (!spec) return
+    const view = new WildScene(spec, (p) => this.metres(spec.at, p))
+    this.light(view.scene); this.woods = { spec, view }
+  }
+
+  // Night is a dark sheet laid over the finished picture, before anything that glows is drawn.
+  private gloom = 0
+  private veil = new THREE.Scene()
+  private dark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { k: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform float k; void main() { gl_FragColor = vec4(.035, .06, .15, k); }',
+  }))
 
   muster(armies: Army[]) {
     for (const b of this.blocks) b.target = 0
@@ -216,9 +252,9 @@ export class AtlasLayer implements CustomLayerInterface {
     })
   }
 
-  private within(at: [number, number]) {
+  private within(at: [number, number], reach = 0.4) {
     const c = this.map.getCenter()
-    return Math.hypot(c.lng - at[0], c.lat - at[1]) < 0.4
+    return Math.hypot(c.lng - at[0], c.lat - at[1]) < reach
   }
 
   private place(origin: [number, number], alt: number, matrix: THREE.Matrix4) {
@@ -258,13 +294,19 @@ export class AtlasLayer implements CustomLayerInterface {
       this.renderer.render(this.town, this.camera)
     }
 
-    if (zoom > 12 && this.within(TOWER)) {
-      if (!this.tower) {
-        this.tower = new THREE.Mesh(eiffel(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
-        this.tower.frustumCulled = false; this.paris.add(this.tower); this.tintParis(this.parisSide)
+    for (const k of this.marks) if (zoom > 12 && this.within(k.m.at)) {
+      if (!k.mesh) {
+        k.mesh = new THREE.Mesh(k.m.make(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }))
+        k.mesh.frustumCulled = false; k.scene.add(k.mesh); this.tintMark(k)
       }
-      this.place(TOWER, height(TOWER), matrix)
-      this.renderer.render(this.paris, this.camera)
+      this.place(k.m.at, height(k.m.at), matrix)
+      this.renderer.render(k.scene, this.camera)
+    }
+
+    if (this.woods && zoom > 11 && this.within(this.woods.spec.at)) {
+      this.woods.view.update(calm ? 9 : now / 1000, height)
+      this.place(this.woods.spec.at, 0, matrix); this.renderer.render(this.woods.view.scene, this.camera)
+      moving = !calm || moving
     }
 
     const beach = this.shore && zoom > 12.5 && this.within(this.shore.b.shore)
@@ -297,6 +339,16 @@ export class AtlasLayer implements CustomLayerInterface {
       }
       this.place(ANCHOR, 0, matrix)
       this.renderer.render(this.field, this.camera)
+    }
+    // Darkness only falls on the scene itself, not on the country seen from far off.
+    const at = this.sky?.spec.at, there = at ? this.within(at, this.sky!.reach) : false
+    const u = (this.dark.material as THREE.ShaderMaterial).uniforms.k, want = there ? this.gloom * THREE.MathUtils.clamp((zoom - 9.5) / 2.5, 0, 1) : 0
+    if (Math.abs(u.value - want) > 0.004) { u.value = calm ? want : u.value + THREE.MathUtils.clamp(want - u.value, -dt * 1.1, dt * 1.1); moving = true }
+    if (u.value > 0.004) this.renderer.render(this.veil, this.camera)
+    if (this.sky && there) {
+      this.sky.view.update(calm ? 11 : now / 1000, height)
+      this.place(this.sky.spec.at, 0, matrix); this.renderer.render(this.sky.view.scene, this.camera)
+      moving = !calm || moving
     }
     if (moving) this.map.triggerRepaint()
   }

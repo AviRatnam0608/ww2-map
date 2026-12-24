@@ -86,6 +86,46 @@ TOWNS = {n: (*v[:11], *FEB.get(n, (v[10],) * 2), *v[11:]) for n, v in TOWNS.item
 TOWNS |= {n: (lo, la) + (N,) * 7 + (F, w, w, w, after) + (after,) * 6 for n, lo, la, w, after in [
     ("Pitkäranta", 31.47, 61.57, SO, S), ("Koivisto", 28.62, 60.36, F, S), ("Käkisalmi", 30.13, 61.03, F, S), ("Kemijärvi", 27.43, 66.71, F, N), ("Rovaniemi", 25.72, 66.50, F, N)]}
 
+# From here on, by date instead of by column. The dates above, in order:
+DATES = ["1939-09-01", "1939-09-03", "1939-09-09", "1939-09-17", "1939-09-28", "1939-10-06", "1939-10-14", "1939-11-30", "1939-12-13", "1940-02-11", "1940-02-16",
+         "1940-03-13", "1940-04-09", "1940-05-10", "1940-05-21", "1940-05-26", "1940-06-14", "1940-06-25"]
+assert all(len(v) == 2 + len(DATES) for v in TOWNS.values())
+WANT = {n: (v[0], v[1], dict(zip(DATES, v[2:]))) for n, v in TOWNS.items()}
+# July to December 1940. Towns not listed keep their 25 June holder.
+AUTUMN = ["1940-07-10", "1940-08-13", "1940-09-07", "1940-09-27", "1940-10-28", "1940-11-03", "1940-11-11", "1940-11-14", "1940-12-09"]
+C, _hu = ("china", "home"), (N,) * 8 + (XA,)
+LATE = {"Athens": (N,) * 4 + (A,) * 5, "Budapest": _hu, "Bucharest": _hu, "Košice": _hu, "Chișinău": (S,) * 9}
+for n, (lo, la, w) in WANT.items():
+    w |= dict(zip(AUTUMN, LATE.get(n, (w["1940-06-25"],) * 9)))
+_eg, _al = (AA,) * 9, (X,) * 8
+for n, lo, la, v in [
+    ("Cluj", 23.59, 46.77, (N,) * 8 + (XA,)), ("Oradea", 21.92, 47.05, (N,) * 8 + (XA,)), ("Timișoara", 21.23, 45.75, _hu), ("Cernăuți", 25.94, 48.29, (S,) * 9),
+    ("Saint Helier", -2.11, 49.19, (XO,) * 9), ("Cairo", 31.24, 30.04, _eg), ("Alexandria", 29.92, 31.2, _eg), ("Mersa Matruh", 27.24, 31.35, _eg), ("Siwa", 25.52, 29.2, _eg),
+    ("Sidi Barrani", 25.93, 31.6, (AA,) * 3 + (XO,) * 6), ("Sollum", 25.16, 31.55, (AA,) * 3 + (XO,) * 6), ("Nibeiwa", 25.86, 31.39, (AA,) * 3 + (XO,) * 6),
+    ("Bardia", 25.09, 31.76, (X,) * 9), ("Tobruk", 23.96, 32.08, (X,) * 9), ("Taranto", 17.23, 40.47, (X,) * 9), ("Valletta", 14.51, 35.9, (A,) * 9), ("Rhodes", 28.22, 36.44, (X,) * 9),
+    *[(n, lo, la, (N,) * 4 + (A,) * 5) for n, lo, la in [("Ioannina", 20.85, 39.66), ("Metsovo", 21.18, 39.77), ("Kastoria", 21.27, 40.52), ("Florina", 21.41, 40.78), ("Salonika", 22.94, 40.64), ("Corfu", 19.92, 39.62), ("Heraklion", 25.14, 35.33), ("Kalpaki", 20.63, 39.885)]],
+    ("Konitsa", 20.75, 40.045, (N,) * 4 + (A, XO, None, None, A)), ("Samarina", 21.02, 40.09, (N,) * 4 + (A, XO, A, A, A)), ("Vovousa", 21.05, 39.94, (N,) * 4 + (A, None, A, A, A)), ("Igoumenitsa", 20.265, 39.505, (N,) * 4 + (A, None, A, A, A)),
+    *[(n, lo, la, _al + (AO,)) for n, lo, la in [("Korçë", 20.78, 40.62), ("Gjirokastër", 20.14, 40.075), ("Sarandë", 20.02, 39.88), ("Përmet", 20.35, 40.235), ("Ersekë", 20.68, 40.337)]],
+    *[(n, lo, la, _al + (X,)) for n, lo, la in [("Vlorë", 19.49, 40.47), ("Berat", 19.95, 40.705), ("Himarë", 19.745, 40.11), ("Elbasan", 20.08, 41.11), ("Këlcyrë", 20.19, 40.313)]],
+]:
+    WANT[n] = (lo, la, dict(zip(AUTUMN, v)))
+# Asia on 16 September 1939 and 27 September 1940, from the dates each city was taken
+for w, names in {
+    (XO, XO): [("Beiping", 116.4, 39.9), ("Tientsin", 117.2, 39.13), ("Taiyuan", 112.55, 37.87), ("Baotou", 109.84, 40.65), ("Kalgan", 114.88, 40.82), ("Linfen", 111.52, 36.08), ("Tsinan", 117.0, 36.65), ("Tsingtao", 120.35, 36.1),
+               ("Kaifeng", 114.35, 34.8), ("Süchow", 117.2, 34.27), ("Hefei", 117.23, 31.85), ("Sinyang", 114.07, 32.13), ("Nanking", 118.78, 32.05), ("Shanghai", 121.45, 31.23), ("Hangchow", 120.16, 30.27), ("Wuhan", 114.29, 30.58),
+               ("Yochow", 113.1, 29.37), ("Nanchang", 115.88, 28.68), ("Anking", 117.05, 30.53), ("Canton", 113.26, 23.13), ("Swatow", 116.7, 23.37), ("Haikou", 110.35, 20.0), ("Mukden", 123.43, 41.8), ("Harbin", 126.63, 45.75), ("Hsinking", 125.32, 43.88)],
+    (C, C): [("Chungking", 106.55, 29.56), ("Chengtu", 104.07, 30.66), ("Kunming", 102.71, 25.04), ("Changsha", 112.97, 28.2), ("Sian", 108.94, 34.26), ("Loyang", 112.45, 34.62), ("Chengchow", 113.65, 34.75), ("Yenan", 109.49, 36.6), ("Lanchow", 103.83, 36.06),
+             ("Kweilin", 110.29, 25.27), ("Kweiyang", 106.71, 26.58), ("Hengyang", 112.6, 26.9), ("Foochow", 119.3, 26.08), ("Wenchow", 120.67, 28.0), ("Ningpo", 121.55, 29.87), ("Laohekou", 111.67, 32.38), ("Urumqi", 87.6, 43.8)],
+    (C, XO): [("Ichang", 111.29, 30.7), ("Nanning", 108.32, 22.82)],
+    (X, X): [("Tokyo", 139.75, 35.68), ("Keijo", 126.98, 37.57), ("Taihoku", 121.52, 25.04), ("Hiroshima", 132.45, 34.4)],
+    (S, S): [("Chita", 113.5, 52.03), ("Khabarovsk", 135.07, 48.48), ("Vladivostok", 131.93, 43.13)], (("soviet", "aligned"),) * 2: [("Ulan Bator", 106.92, 47.92)],
+    (A, A): [("Hong Kong", 114.17, 22.38), ("Singapore", 103.82, 1.35), ("Kuala Lumpur", 101.69, 3.14), ("Rangoon", 96.16, 16.85), ("Calcutta", 88.36, 22.57)],
+    (A, N): [("Hanoi", 105.85, 21.03), ("Saigon", 106.66, 10.78)], (N, A): [("Batavia", 106.85, -6.21)],
+    (N, N): [("Manila", 121.0, 14.6), ("Bangkok", 100.5, 13.75), ("Lhasa", 91.12, 29.65)],
+}.items():
+    for n, lo, la in names:
+        WANT[n] = (lo, la, dict(zip(("1939-09-16", "1940-09-27"), w)))
+
 
 def main():
     d = json.loads((DATA / "control.json").read_text())
@@ -95,14 +135,14 @@ def main():
     for i, step in enumerate(d["steps"]):
         here = [(g, p) for g, p in fs if i in p["steps"]]
         tree = STRtree([g for g, _ in here])
-        for name, (lo, la, *want) in TOWNS.items():
-            if want[i] is None: continue
+        for name, (lo, la, want) in WANT.items():
+            if want.get(step) is None: continue
             pt = Point(lo, la)
             hit = [here[k][1] for k in tree.query(pt.buffer(0.03), predicate="intersects")]  # 0.03° forgives a simplified coast
             exact = [here[k][1] for k in tree.query(pt, predicate="intersects")] or hit
             got = {(p["side"], p["status"] if p["side"] != "neutral" else None) for p in exact}
             n += 1
-            if got != {want[i]}: bad.append(f"{step} {name}: expected {want[i]}, map says {got or 'nothing'}")
+            if got != {want[step]}: bad.append(f"{step} {name}: expected {want[step]}, map says {got or 'nothing'}")
         a, b = tree.query([g for g, _ in here], predicate="overlaps")
         for x, y in zip(a, b):
             if x < y:

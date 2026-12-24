@@ -11,7 +11,7 @@ import { STEPS } from './story/steps'
 import { makeStyle } from './map/style'
 import { addHatching, controller, loadControl, showState, stateIndex, tintBlocks } from './map/control'
 import { showAttacks } from './map/arrows'
-import { AtlasLayer, CASTLE, TOWER } from './three/layer'
+import { AtlasLayer, CASTLE } from './three/layer'
 import { drawTimeline, drawLegend, drawStory, markDate } from './ui/panels'
 
 maplibregl.setWorkerUrl(workerUrl)
@@ -33,7 +33,7 @@ const cam = (i: number) => {
 }
 
 const EUROPE: maplibregl.LngLatBoundsLike = [[-32, 25], [66, 73]]
-const REGION: Record<string, maplibregl.LngLatBoundsLike> = { europe: EUROPE, plate: [[-76, -52], [-32, -18]] }
+const REGION: Record<string, maplibregl.LngLatBoundsLike> = { europe: EUROPE, plate: [[-76, -52], [-32, -18]], asia: [[62, -14], [162, 60]] }
 const region = (i: number) => STEPS[i].region ?? 'europe'
 const CLOSEST = 18.5
 /** Any nearer and the camera would be inside the enlarged ships. */
@@ -62,6 +62,9 @@ function show(i: number, fly = true) {
   layer.muster(s.armies)
   layer.sail(s.fleet, cam(i).zoom)
   layer.land(s.beach, s.fleet)
+  layer.fly(s.air, cam(i).zoom)
+  layer.grow(s.wild)
+  map.setPaintProperty('snow', 'background-opacity', s.wild?.snow ?? 0)
   showAttacks(map, s.attacks ?? [])
   ;(map.getSource('armies') as maplibregl.GeoJSONSource).setData({
     type: 'FeatureCollection',
@@ -70,7 +73,7 @@ function show(i: number, fly = true) {
       ...(s.fleet?.ships ?? []).map((v) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: v.at }, properties: { kind: 'ship', side: v.side, text: v.name } })),
     ],
   })
-  layer.tintParis(controller(TOWER, state)?.side ?? 'neutral')
+  layer.tintMarks((at) => controller(at, state)?.side ?? 'neutral')
   layer.dress(s.castle, controller(CASTLE, state)?.side ?? 'neutral')
   tintBlocks(map)
   if ([s, STEPS[i + 1]].some((x) => x && x.camera.zoom > 12 && Math.abs(x.camera.center[0] - CASTLE[0]) < 0.3)) void layer.load()
@@ -132,7 +135,7 @@ addEventListener('keydown', (e) => {
 }, { capture: true })
 
 resume.addEventListener('click', flyHere)
-phone.addEventListener('change', () => { layer.sail(STEPS[active].fleet, cam(active).zoom); if (!exploring) flyHere() })
+phone.addEventListener('change', () => { layer.sail(STEPS[active].fleet, cam(active).zoom); layer.fly(undefined, 0); layer.fly(STEPS[active].air, cam(active).zoom); if (!exploring) flyHere() })
 
 // Cards change height with the window's width (turning a phone, say), so keep the text on the step the map shows.
 let width = innerWidth
@@ -152,7 +155,7 @@ Promise.all([loadControl(), map.once('style.load')]).then(() => {
   map.addLayer({
     id: 'army-names', type: 'symbol', source: 'armies', maxzoom: 10, filter: ['==', ['get', 'kind'], 'army'],
     layout: { 'text-field': ['get', 'text'], 'text-font': ['Noto Sans Bold'], 'text-size': 11.5, 'text-anchor': 'top', 'text-offset': [0, 1.7], 'text-optional': true },
-    paint: { 'text-color': ['match', ['get', 'side'], 'axis', SIDE.axis.deep, 'allied', SIDE.allied.deep, 'soviet', '#7a5006', 'finland', SIDE.finland.deep, '#333'], 'text-halo-color': 'rgba(255,253,246,.95)', 'text-halo-width': 1.8 },
+    paint: { 'text-color': ['match', ['get', 'side'], 'axis', SIDE.axis.deep, 'allied', SIDE.allied.deep, 'soviet', '#7a5006', 'finland', SIDE.finland.deep, 'china', SIDE.china.deep, '#333'], 'text-halo-color': 'rgba(255,253,246,.95)', 'text-halo-width': 1.8 },
   })
   map.addLayer({
     id: 'ship-names', type: 'symbol', source: 'armies', filter: ['==', ['get', 'kind'], 'ship'],

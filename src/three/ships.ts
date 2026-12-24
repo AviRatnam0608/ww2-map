@@ -9,6 +9,8 @@ export const SHIP = {
   leander: { length: 169, beam: 0.1, turrets: [0.32, 0.25, -0.23, -0.3], barrels: 2, funnels: [0], bridge: 0.12 },
   hipper: { length: 203, beam: 0.108, turrets: [0.31, 0.24, -0.25, -0.32], barrels: 2, funnels: [-0.01], bridge: 0.12 },
   renown: { length: 242, beam: 0.113, turrets: [0.31, 0.24, -0.29], barrels: 2, funnels: [0.03, -0.05], bridge: 0.13 },
+  littorio: { length: 238, beam: 0.138, turrets: [0.27, 0.19, -0.25], barrels: 3, funnels: [0.02, -0.06], bridge: 0.11 },
+  cavour: { length: 186, beam: 0.15, turrets: [0.3, 0.23, -0.24, -0.31], barrels: 3, funnels: [0.04, -0.06], bridge: 0.13 },
   destroyer: { length: 119, beam: 0.095, turrets: [0.33, 0.26, -0.27, -0.34], barrels: 1, funnels: [0.05, -0.08], bridge: 0.16 },
   tanker: { length: 178, beam: 0.124, turrets: [], barrels: 0, funnels: [-0.33], bridge: 0.06 },
   ferry: { length: 100, beam: 0.145, turrets: [], barrels: 0, funnels: [0.06, -0.06], bridge: 0.2 },
