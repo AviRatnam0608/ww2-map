@@ -1,0 +1,136 @@
+import 'maplibre-gl/dist/maplibre-gl.css'
+import '@fontsource/barlow/400.css'
+import '@fontsource/barlow/600.css'
+import '@fontsource/barlow-condensed/600.css'
+import '@fontsource/barlow-condensed/700.css'
+import './ui/style.css'
+import * as maplibregl from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { SIDE } from './sides'
+import { STEPS } from './story/steps'
+import { makeStyle } from './map/style'
+import { addHatching, controller, loadControl, showState, stateIndex, tintBlocks } from './map/control'
+import { showAttacks } from './map/arrows'
+import { AtlasLayer, CASTLE } from './three/layer'
+import { drawTimeline, drawLegend, drawStory, markDate } from './ui/panels'
+
+maplibregl.setWorkerUrl(workerUrl)
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+const story = $('story'), resume = $<HTMLButtonElement>('resume'), note = $('note')
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+const phone = matchMedia('(max-width: 760px)')
+
+drawLegend($('legend'), !phone.matches)
+const cards = drawStory(story)
+drawTimeline($('timeline'), goTo)
+
+const room = () => (phone.matches ? { top: 0, bottom: Math.round(innerHeight * 0.4) + 84, left: 0, right: 0 } : { top: 0, bottom: 80, left: 420, right: 0 })
+/** Small screens need to stand further back to show the same area. */
+const cam = (i: number) => {
+  const c = STEPS[i].camera
+  return { ...c, zoom: c.zoom - (phone.matches ? (c.zoom > 12 ? 0.7 : 1.1) : 0), padding: room() }
+}
+
+let active = 0
+let exploring = false
+/** Step a click or key press is heading for. Steps scrolled past on the way there are ignored. */
+let heading: number | null = null
+
+const map = new maplibregl.Map({
+  container: 'map', style: makeStyle(), center: STEPS[0].camera.center, zoom: 3.6, pitch: 18, maxPitch: 75, minZoom: 2.8, maxZoom: 18.5,
+  maxBounds: [[-32, 25], [66, 73]], attributionControl: false, canvasContextAttributes: { antialias: true },
+})
+map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
+const layer = new AtlasLayer()
+
+function setExploring(on: boolean) { exploring = on; resume.hidden = !on }
+
+function show(i: number, fly = true) {
+  active = i
+  const s = STEPS[i], state = stateIndex(s.state)
+  showState(map, state)
+  layer.muster(s.armies)
+  showAttacks(map, s.attacks ?? [])
+  ;(map.getSource('armies') as maplibregl.GeoJSONSource).setData({
+    type: 'FeatureCollection',
+    features: s.armies.map((a) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: a.at }, properties: { side: a.side, text: `${a.name}\n~${a.men.toLocaleString('en')}` } })),
+  })
+  layer.dress(s.castle, controller(CASTLE, state)?.side ?? 'neutral')
+  tintBlocks(map)
+  if (s.camera.zoom > 12 || STEPS[i + 1]?.camera.zoom > 12) void layer.load()
+  cards.forEach((c, k) => c.classList.toggle('active', k === i))
+  markDate(i)
+  if (fly) flyHere()
+}
+function flyHere() {
+  setExploring(false)
+  if (calm) map.jumpTo(cam(active))
+  else map.flyTo({ ...cam(active), duration: 2600, essential: true })
+}
+function goTo(i: number) {
+  const k = Math.max(0, Math.min(STEPS.length - 1, i)), c = cards[k]
+  // centre the card, or start at its top if it is taller than the panel
+  story.scrollTo({ top: c.offsetTop + Math.min(0, (c.offsetHeight - story.clientHeight) / 2), behavior: calm ? 'auto' : 'smooth' })
+  if (k !== active) { heading = k; show(k) } else if (exploring) flyHere()
+}
+
+function followScroll() {
+  const mid = story.scrollTop + story.clientHeight / 2
+  const best = Math.max(0, cards.findLastIndex((c) => c.offsetTop <= mid))
+  if (heading !== null) { if (best === heading) heading = null; return }
+  if (best !== active) show(best)
+}
+
+// A plain scroll over the map moves the story; pinch or Ctrl/Cmd + scroll zooms.
+$('map').addEventListener('wheel', (e) => {
+  if (e.ctrlKey || e.metaKey) return
+  e.preventDefault(); e.stopPropagation()
+  heading = null
+  story.scrollBy({ top: e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY })
+}, { capture: true, passive: false })
+
+// The reader taking over the scroll cancels a jump in progress.
+for (const ev of ['wheel', 'touchstart', 'pointerdown'] as const) story.addEventListener(ev, () => { heading = null }, { passive: true })
+
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+  const step = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key]
+  if (step) { e.preventDefault(); e.stopPropagation(); goTo(active + step) }
+}, { capture: true })
+
+resume.addEventListener('click', flyHere)
+phone.addEventListener('change', () => { if (!exploring) flyHere() })
+
+Promise.all([loadControl(), map.once('style.load')]).then(() => {
+  addHatching(map)
+  map.setTerrain({ source: 'dem', exaggeration: 1 })
+  map.addLayer(layer, 'city-dots')
+  map.addSource('armies', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+  map.addLayer({
+    id: 'army-names', type: 'symbol', source: 'armies', maxzoom: 10,
+    layout: { 'text-field': ['get', 'text'], 'text-font': ['Noto Sans Bold'], 'text-size': 11.5, 'text-anchor': 'top', 'text-offset': [0, 1.7], 'text-optional': true },
+    paint: { 'text-color': ['match', ['get', 'side'], 'axis', SIDE.axis.deep, 'allied', SIDE.allied.deep, 'soviet', '#7a5006', '#333'], 'text-halo-color': 'rgba(255,253,246,.95)', 'text-halo-width': 1.8 },
+  })
+  for (const ev of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const)
+    map.on(ev, (e: any) => { if (e.originalEvent) setExploring(true) })
+  map.on('move', () => {
+    const close = map.getZoom() > 13.2
+    if (note.hidden === close) note.hidden = !close
+    if (map.getZoom() > 12 && Math.hypot(map.getCenter().lng - CASTLE[0], map.getCenter().lat - CASTLE[1]) < 0.3) void layer.load()
+  })
+  map.on('moveend', () => tintBlocks(map))
+  story.addEventListener('scroll', followScroll, { passive: true })
+  const mid = story.scrollTop
+  show(0); if (mid) followScroll()
+  map.once('idle', () => performance.mark('first-view'))
+  // credits start open, then fold into the (i) button
+  setTimeout(() => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 6000)
+}).catch((e) => {
+  console.error(e)
+  note.textContent = 'The map could not load. Check your connection and refresh.'; note.hidden = false
+})
+
+Object.assign(window, { // handy in the browser console
+  atlas: { map, layer, goTo, STEPS } })

@@ -1,0 +1,15 @@
+// Names in use in 1939. rank 1 shows from far out, 3 only close in.
+const C: [string, number, number, number][] = [
+  ['London', -0.12, 51.51, 1], ['Paris', 2.35, 48.86, 1], ['Berlin', 13.4, 52.52, 1], ['Warsaw', 21.01, 52.23, 1], ['Moscow', 37.62, 55.75, 1],
+  ['Rome', 12.48, 41.9, 1], ['Madrid', -3.7, 40.42, 1], ['Vienna', 16.37, 48.21, 2], ['Prague', 14.43, 50.08, 2], ['Budapest', 19.05, 47.5, 2],
+  ['Bucharest', 26.1, 44.43, 2], ['Belgrade', 20.46, 44.8, 2], ['Athens', 23.73, 37.98, 2], ['Stockholm', 18.07, 59.33, 2], ['Oslo', 10.75, 59.91, 2],
+  ['Copenhagen', 12.55, 55.67, 2], ['Helsinki', 24.94, 60.18, 2], ['Leningrad', 30.32, 59.94, 1], ['Kiev', 30.52, 50.45, 2], ['Minsk', 27.56, 53.9, 2],
+  ['Danzig', 18.65, 54.35, 2], ['Königsberg', 20.5, 54.71, 2], ['Breslau', 17.03, 51.11, 2], ['Kraków', 19.94, 50.06, 2], ['Łódź', 19.46, 51.77, 2],
+  ['Poznań', 16.93, 52.41, 2], ['Lwów', 24.03, 49.84, 2], ['Wilno', 25.28, 54.69, 2], ['Brześć', 23.7, 52.1, 3], ['Lublin', 22.57, 51.25, 3],
+  ['Białystok', 23.16, 53.13, 3], ['Kutno', 19.36, 52.23, 3], ['Radom', 21.15, 51.4, 3], ['Kaunas', 23.9, 54.9, 3], ['Riga', 24.11, 56.95, 2],
+  ['Bratislava', 17.11, 48.15, 3], ['Bern', 7.45, 46.95, 2], ['Brussels', 4.35, 50.85, 2], ['Amsterdam', 4.9, 52.37, 2], ['Kock', 22.45, 51.64, 3],
+]
+export const CITIES = {
+  type: 'FeatureCollection' as const,
+  features: C.map(([name, lon, lat, rank]) => ({ type: 'Feature' as const, properties: { name, rank }, geometry: { type: 'Point' as const, coordinates: [lon, lat] } })),
+}
