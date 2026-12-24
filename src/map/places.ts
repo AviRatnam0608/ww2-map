@@ -1,4 +1,4 @@
-// Names in use in 1939. rank 1 shows from far out, 3 only close in.
+// Names in use in 1939–40. rank 1 shows from far out, 3 only close in.
 const C: [string, number, number, number][] = [
   ['London', -0.12, 51.51, 1], ['Paris', 2.35, 48.86, 1], ['Berlin', 13.4, 52.52, 1], ['Warsaw', 21.01, 52.23, 1], ['Moscow', 37.62, 55.75, 1],
   ['Rome', 12.48, 41.9, 1], ['Madrid', -3.7, 40.42, 1], ['Vienna', 16.37, 48.21, 2], ['Prague', 14.43, 50.08, 2], ['Budapest', 19.05, 47.5, 2],
@@ -9,6 +9,9 @@ const C: [string, number, number, number][] = [
   ['Białystok', 23.16, 53.13, 3], ['Kutno', 19.36, 52.23, 3], ['Radom', 21.15, 51.4, 3], ['Kaunas', 23.9, 54.9, 3], ['Riga', 24.11, 56.95, 2],
   ['Bratislava', 17.11, 48.15, 3], ['Bern', 7.45, 46.95, 2], ['Brussels', 4.35, 50.85, 2], ['Amsterdam', 4.9, 52.37, 2], ['Kock', 22.45, 51.64, 3],
   ['Kirkwall', -2.96, 58.98, 3], ['Viipuri', 28.75, 60.71, 2], ['Petsamo', 31.17, 69.55, 2], ['Murmansk', 33.08, 68.97, 2], ['Suomussalmi', 28.91, 64.89, 3], ['Tallinn', 24.75, 59.43, 2],
+  ['Käkisalmi', 30.13, 61.03, 3], ['Sortavala', 30.69, 61.7, 3], ['Summa', 28.98, 60.51, 3], ['Narvik', 17.43, 68.44, 2], ['Trondheim', 10.4, 63.43, 2], ['Bergen', 5.32, 60.39, 2], ['Stavanger', 5.73, 58.97, 3], ['Drøbak', 10.63, 59.66, 3], ['Luxembourg', 6.13, 49.61, 3], ['Rotterdam', 4.48, 51.92, 3],
+  ['Antwerp', 4.4, 51.22, 3], ['Sedan', 4.94, 49.7, 3], ['Arras', 2.78, 50.29, 3], ['Abbeville', 1.83, 50.11, 3], ['Lille', 3.06, 50.63, 3], ['Dunkirk', 2.38, 51.03, 3], ['Calais', 1.86, 50.95, 3], ['Dover', 1.31, 51.13, 3],
+  ['Compiègne', 2.83, 49.42, 3], ['Reims', 4.03, 49.25, 3], ['Verdun', 5.38, 49.16, 3], ['Strasbourg', 7.75, 48.58, 3], ['Orléans', 1.91, 47.9, 3], ['Lyon', 4.84, 45.76, 2], ['Marseille', 5.37, 43.3, 2], ['Bordeaux', -0.58, 44.84, 2], ['Vichy', 3.43, 46.13, 2], ['Brest', -4.49, 48.39, 3],
   ['Montevideo', -56.19, -34.9, 1], ['Buenos Aires', -58.38, -34.6, 1],
 ]
 export const CITIES = {

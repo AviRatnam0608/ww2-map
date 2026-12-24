@@ -42,13 +42,49 @@ TOWNS = {
 }
 LATER = {"Augustów": (SO,) * 3, "Suwałki": (XO,) * 3,  # the last three dates where they differ from 6 October
     "Wilno": (SO, N, N),  # handed to Lithuania on 28 October
-    **{n: (N, F, F) for n in ("Helsinki", "Vyborg", "Petsamo", "Suomussalmi", "Sortavala", "Terijoki")},
+    **{n: (N, F, F) for n in ("Helsinki", "Vyborg", "Sortavala")}, "Suomussalmi": (N, F, None),  # fought over in December
+    **{n: (N, F, SO) for n in ("Petsamo", "Terijoki")},
 }
 TOWNS |= {n: (lo, la) + (N,) * 6 for n, lo, la in [
     ("Petsamo", 31.17, 69.55), ("Suomussalmi", 28.91, 64.89), ("Sortavala", 30.69, 61.70), ("Terijoki", 29.70, 60.20), ("Tromsø", 18.95, 69.65), ("Narvik", 17.43, 68.44)]}
 TOWNS |= {"Murmansk": (33.08, 68.97) + (S,) * 6, "Petrozavodsk": (34.35, 61.79) + (S,) * 6, "Kronstadt": (29.77, 59.99) + (S,) * 6,
           "Kirkwall": (-2.96, 58.98, AA) + (A,) * 5, "Augustów": (22.98, 53.84, A, A, A, None, None, None), "Suwałki": (22.93, 54.10, A, A, A, None, None, None)}
 TOWNS = {n: (*v, *LATER.get(n, (v[-1],) * 3)) for n, v in TOWNS.items()}
+
+# 1940:       13 Mar 9 Apr 10 May 21 May 26 May 14 Jun 25 Jun. Towns not listed keep their December holder.
+_nl, _low, _fr = (N, N, A, XO, XO, XO, XO), (N, N, A, XO, XO, XO, XO), (A,) * 6
+Y1940 = {
+    "Helsinki": (N,) * 7, "Petsamo": (N,) * 7, "Suomussalmi": (N,) * 7,
+    **{n: (S,) * 7 for n in ("Vyborg", "Sortavala", "Terijoki")},  # ceded by the Moscow treaty
+    "Copenhagen": (N,) + (XO,) * 6, "Oslo": (N,) + (XO,) * 6, "Tromsø": (N, A, A, A, A, XO, XO), "Narvik": (N, XO, XO, XO, XO, XO, XO),
+    "Amsterdam": _nl, "Brussels": _low, "Paris": (A, A, A, A, A, XO, XO), "Strasbourg": (A, A, A, A, A, A, XO),
+    "Rome": (XA,) * 5 + (X, X), "Tirana": (XA,) * 5 + (X, X),
+    "Tallinn": (N,) * 6 + (SO,), "Riga": (N,) * 6 + (SO,), "Kaunas": (N,) * 6 + (SO,), "Wilno": (N,) * 6 + (SO,),
+}
+TOWNS |= {n: (lo, la) + b * 9 + w for n, lo, la, b, w in [
+    ("Aalborg", 9.92, 57.05, (N,), (N,) + (XO,) * 6), ("Bergen", 5.33, 60.39, (N,), (N,) + (XO,) * 6), ("Trondheim", 10.40, 63.43, (N,), (N,) + (XO,) * 6),
+    ("Stavanger", 5.73, 58.97, (N,), (N,) + (XO,) * 6), ("Lillehammer", 10.47, 61.12, (N,), (N, A, XO, XO, XO, XO, XO)), ("Åndalsnes", 7.69, 62.57, (N,), (N, A, XO, XO, XO, XO, XO)),
+    ("Namsos", 11.50, 64.47, (N,), (N, A, XO, XO, XO, XO, XO)), ("Mosjøen", 13.19, 65.84, (N,), (N, A, A, XO, XO, XO, XO)), ("Bodø", 14.40, 67.28, (N,), (N, A, A, A, A, XO, XO)),
+    ("Rotterdam", 4.48, 51.92, (N,), _nl), ("Middelburg", 3.61, 51.50, (N,), _nl), ("Luxembourg", 6.13, 49.61, (N,), _low), ("Antwerp", 4.40, 51.22, (N,), _low), ("Liège", 5.57, 50.63, (N,), _low),
+    ("Ostend", 2.92, 51.22, (N,), (N, N, A, A, A, XO, XO)), ("Ypres", 2.89, 50.85, (N,), (N, N, A, A, A, XO, XO)),
+]}
+_w = lambda *v: (A,) * 3 + v  # 21 May, 26 May, 14 June, 25 June
+FRANCE = [("Dunkirk", 2.38, 51.03, _w(A, A, XO, XO)), ("Lille", 3.06, 50.63, _w(A, A, XO, XO)), ("Boulogne", 1.62, 50.72, _w(A, XO, XO, XO)), ("Saint-Omer", 2.26, 50.75, _w(A, None, XO, XO)),
+    ("Abbeville", 1.83, 50.11, _w(XO, XO, XO, XO)), ("Cambrai", 3.23, 50.17, _w(XO, XO, XO, XO)), ("Saint-Quentin", 3.29, 49.85, _w(XO, XO, XO, XO)), ("Laon", 3.62, 49.56, _w(XO, XO, XO, XO)),
+    ("Sedan", 4.94, 49.70, _w(XO, XO, XO, XO)), ("Rouen", 1.10, 49.44, _w(A, A, XO, XO)), ("Reims", 4.03, 49.25, _w(A, A, XO, XO)), ("Le Havre", 0.13, 49.50, _w(A, A, XO, XO)),
+    ("Versailles", 2.13, 48.80, _w(A, A, XO, XO)), ("Verdun", 5.38, 49.16, _w(A, A, A, XO)), ("Metz", 6.18, 49.12, _w(A, A, A, XO)), ("Orléans", 1.91, 47.90, _w(A, A, A, XO)),
+    ("Dijon", 5.04, 47.32, _w(A, A, A, XO)), ("Brest", -4.49, 48.39, _w(A, A, A, XO)), ("Cherbourg", -1.62, 49.63, _w(A, A, A, XO)), ("Bordeaux", -0.58, 44.84, _w(A, A, A, XO)),
+    ("Angoulême", 0.16, 45.65, _w(A, A, A, XO)), ("Poitiers", 0.34, 46.58, _w(A, A, A, XO)), ("Bourges", 2.40, 47.08, _w(A, A, A, XO)), ("Biarritz", -1.55, 43.47, _w(A, A, A, XO)),
+    ("Vichy", 3.43, 46.13, _w(A, A, A, N)), ("Lyon", 4.84, 45.76, _w(A, A, A, N)), ("Marseille", 5.37, 43.30, _w(A, A, A, N)), ("Toulouse", 1.44, 43.60, _w(A, A, A, N)),
+    ("Limoges", 1.26, 45.83, _w(A, A, A, N)), ("Châteauroux", 1.69, 46.81, _w(A, A, A, N)), ("Pau", -0.37, 43.30, _w(A, A, A, N)), ("Algiers", 3.06, 36.74, _w(A, A, A, N))]
+TOWNS |= {n: (lo, la, AA) + (A,) * 8 + w for n, lo, la, w in FRANCE}
+TOWNS = {n: v if len(v) == 18 else (*v, *Y1940.get(n, (v[-1],) * 7)) for n, v in TOWNS.items()}
+assert all(len(v) == 18 for v in TOWNS.values())
+# 11 and 16 February 1940. Only Finland changed hands since December, and Suomussalmi was won back in January.
+FEB = {"Suomussalmi": (F, F)}
+TOWNS = {n: (*v[:11], *FEB.get(n, (v[10],) * 2), *v[11:]) for n, v in TOWNS.items()}
+TOWNS |= {n: (lo, la) + (N,) * 7 + (F, w, w, w, after) + (after,) * 6 for n, lo, la, w, after in [
+    ("Pitkäranta", 31.47, 61.57, SO, S), ("Koivisto", 28.62, 60.36, F, S), ("Käkisalmi", 30.13, 61.03, F, S), ("Kemijärvi", 27.43, 66.71, F, N), ("Rovaniemi", 25.72, 66.50, F, N)]}
 
 
 def main():

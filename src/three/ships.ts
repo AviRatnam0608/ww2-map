@@ -7,6 +7,12 @@ export const SHIP = {
   grafSpee: { length: 186, beam: 0.115, turrets: [0.24, -0.25], barrels: 3, funnels: [-0.03], bridge: 0.1 },
   exeter: { length: 175, beam: 0.1, turrets: [0.31, 0.235, -0.27], barrels: 2, funnels: [0.03, -0.07], bridge: 0.13 },
   leander: { length: 169, beam: 0.1, turrets: [0.32, 0.25, -0.23, -0.3], barrels: 2, funnels: [0], bridge: 0.12 },
+  hipper: { length: 203, beam: 0.108, turrets: [0.31, 0.24, -0.25, -0.32], barrels: 2, funnels: [-0.01], bridge: 0.12 },
+  renown: { length: 242, beam: 0.113, turrets: [0.31, 0.24, -0.29], barrels: 2, funnels: [0.03, -0.05], bridge: 0.13 },
+  destroyer: { length: 119, beam: 0.095, turrets: [0.33, 0.26, -0.27, -0.34], barrels: 1, funnels: [0.05, -0.08], bridge: 0.16 },
+  tanker: { length: 178, beam: 0.124, turrets: [], barrels: 0, funnels: [-0.33], bridge: 0.06 },
+  ferry: { length: 100, beam: 0.145, turrets: [], barrels: 0, funnels: [0.06, -0.06], bridge: 0.2 },
+  boat: { length: 15, beam: 0.26, turrets: [], barrels: 0, funnels: [], bridge: 0 },
   submarine: { length: 66.5, beam: 0.09, turrets: [], barrels: 0, funnels: [], bridge: 0 },
 } as const
 export type ShipKind = keyof typeof SHIP
@@ -36,10 +42,16 @@ export function ship(kind: ShipKind) {
     tube(0.004, 0.06, 0.08, 0.02, 0.6); box(0.01, 0.01, 0.09, 0.05, 0.17, 0.5); box(0.02, 0.022, 0.03, 0.03, 0.14, 0.7)
     return mergeGeometries(parts)!
   }
+  if (kind === 'boat') {
+    parts.push(paint(hull(beam, 0.09, 0.3), 1)); box(0.15, 0.1, 0.2, 0.09, 0.05, 1.25); box(0.17, 0.015, 0.23, 0.19, 0.05, 0.7); tube(0.008, 0.3, 0.09, -0.12, 0.6)
+    return mergeGeometries(parts)!
+  }
   const deck = 0.042
   parts.push(paint(hull(beam, deck, 0.26), 0.86))
   parts.push(paint(hull(beam * 0.93, 0.003, 0.26).scale(1, 0.1, 0.975).translate(0, deck + 0.001, 0), 1.25)) // planked deck
-  box(beam * 0.66, 0.024, 0.34, deck, 0.0, 1.0); box(beam * 0.5, 0.02, 0.24, deck + 0.024, 0.01, 0.95)
+  if (kind === 'ferry') { box(beam * 0.86, 0.03, 0.62, deck, 0, 1.3); box(beam * 0.74, 0.022, 0.5, deck + 0.03, 0, 1.2) }
+  if (kind === 'tanker') { box(beam * 0.7, 0.03, 0.2, deck, -0.34, 1.15); box(beam * 0.7, 0.03, 0.09, deck, 0.05, 1.15); box(beam * 0.12, 0.012, 0.6, deck, 0.02, 0.8) }
+  else { box(beam * 0.66, 0.024, 0.34, deck, 0.0, 1.0); box(beam * 0.5, 0.02, 0.24, deck + 0.024, 0.01, 0.95) }
   box(beam * 0.46, 0.05, 0.05, deck + 0.02, bridge, 1.05); box(beam * 0.34, 0.03, 0.036, deck + 0.07, bridge, 0.9)
   tube(0.006, 0.12, deck + 0.05, bridge - 0.03, 0.7, 0.003); tube(0.005, 0.1, deck + 0.03, -0.15, 0.7, 0.003)
   box(0.05, 0.004, 0.006, deck + 0.13, bridge - 0.03, 0.7)

@@ -4,11 +4,14 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { SIDE, mix, type Side } from '../sides'
-import type { Army, Fleet, Step, Vessel } from '../story/steps'
+import type { Army, Beach, Fleet, Step, Vessel } from '../story/steps'
+import { BeachScene } from './beach'
+import { eiffel } from './eiffel'
 import { soldier } from './figures'
 import { SHIP, ship, wake, type ShipKind } from './ships'
 
 export const CASTLE: [number, number] = [21.0149, 52.2479]
+export const TOWER: [number, number] = [2.29448, 48.85837]
 export const MEN_PER_FIGURE = 10_000
 const ANCHOR: [number, number] = [20, 52] // figures are placed relative to this, to keep numbers small
 const TINT: Record<string, number> = { wall: 0.22, roof: 0.88, detail: 0.06 }
@@ -33,6 +36,9 @@ export class AtlasLayer implements CustomLayerInterface {
   private side: Side = 'allied'
   private last = 0
   private sea = new THREE.Scene()
+  private paris = new THREE.Scene()
+  private tower?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>
+  private parisSide: Side = 'allied'
   private fleet?: Fleet
   private hulls: Hull[] = []
   private shapes: Partial<Record<ShipKind, THREE.BufferGeometry>> = {}
@@ -45,11 +51,7 @@ export class AtlasLayer implements CustomLayerInterface {
     this.map = map
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl as WebGL2RenderingContext, antialias: true })
     this.renderer.autoClear = false
-    for (const s of [this.town, this.field, this.sea]) {
-      s.add(new THREE.HemisphereLight('#f4f8ff', '#cfc4ae', 2.7))
-      const sun = new THREE.DirectionalLight('#fff0d6', 2.5)
-      sun.position.set(-0.8, 1.1, 0.75); s.add(sun)
-    }
+    for (const s of [this.town, this.field, this.sea, this.paris]) this.light(s)
     const puff = new THREE.IcosahedronGeometry(1, 1)
     this.smoke = new THREE.InstancedMesh(puff, new THREE.MeshLambertMaterial({ color: '#6d665f', transparent: true, opacity: 0.55, depthWrite: false }), 60)
     this.flames = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 3.4, 6), new THREE.MeshBasicMaterial({ color: '#ff8a2b' }), 26)
@@ -58,6 +60,12 @@ export class AtlasLayer implements CustomLayerInterface {
     this.tracks = new THREE.InstancedMesh(puff, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false }), 160)
     for (const m of [this.fumes, this.fire, this.tracks]) { m.frustumCulled = false; m.visible = false; this.sea.add(m) }
     for (const m of [this.smoke, this.flames]) { m.frustumCulled = false; m.visible = false; this.town.add(m) }
+  }
+
+  private light(s: THREE.Scene) {
+    s.add(new THREE.HemisphereLight('#f4f8ff', '#cfc4ae', 2.7))
+    const sun = new THREE.DirectionalLight('#fff0d6', 2.5)
+    sun.position.set(-0.8, 1.1, 0.75); s.add(sun)
   }
 
   /** Put a step's ships on the water, or clear them away. Enlarged ships get their size from the step's own zoom, then keep it on the map. */
@@ -74,6 +82,32 @@ export class AtlasLayer implements CustomLayerInterface {
       return { v, size, body, foam }
     })
     this.map.triggerRepaint()
+  }
+
+  private shore?: { b: Beach; view: BeachScene }
+  /** Set out the beach of a step that has one. Call after sail(), which places the ships its boats go to. */
+  land(b: Beach | undefined, fleet: Fleet | undefined) {
+    if (this.shore?.b === b) return
+    this.shore?.view.dispose(); this.shore = undefined
+    if (!b) return
+    const sea = (b.sea * Math.PI) / 180, [cos, sin] = [Math.cos(sea), Math.sin(sea)]
+    const ships = b.ships.map((i): [number, number] => { const [x, z] = this.metres(b.shore, fleet!.ships[i].at); return [-cos * x - sin * z, sin * x - cos * z] })
+    const view = new BeachScene(b, ships)
+    this.light(view.scene); this.shore = { b, view }
+  }
+  /** Metres east and south of a point. */
+  private metres(from: [number, number], to: [number, number]): [number, number] {
+    const o = maplibregl.MercatorCoordinate.fromLngLat(from), c = maplibregl.MercatorCoordinate.fromLngLat(to), s = o.meterInMercatorCoordinateUnits()
+    return [(c.x - o.x) / s, (c.y - o.y) / s]
+  }
+  /** The beach brings its own flat sea and sand, so it is drawn over the terrain, which is bumpy there. */
+  private drawBeach(matrix: THREE.Matrix4) {
+    const { b, view } = this.shore!
+    view.update(calm ? 9 : performance.now() / 1000)
+    this.place(b.shore, 0, matrix)
+    this.renderer.clearDepth()
+    this.renderer.render(view.scene, this.camera)
+    return !calm
   }
 
   /** Smoke, fire, gun flashes and torpedo tracks, all placed in ship lengths. Returns true while anything moves. */
@@ -152,6 +186,12 @@ export class AtlasLayer implements CustomLayerInterface {
     this.map.triggerRepaint()
   }
 
+  /** Colour the Eiffel Tower by who holds Paris. */
+  tintParis(side: Side) {
+    this.parisSide = side
+    this.tower?.material.color.set(side === 'neutral' ? '#ffffff' : mix('#ffffff', SIDE[side].color, 0.5)).multiplyScalar(1.25)
+  }
+
   muster(armies: Army[]) {
     for (const b of this.blocks) b.target = 0
     for (const army of armies) {
@@ -174,6 +214,11 @@ export class AtlasLayer implements CustomLayerInterface {
       const reach = 1500 / 2 ** zoom + size / 60_000 // degrees: what the screen shows, plus the ship and its smoke
       return (zoom > 11 || v.px) && Math.abs(c.lng - v.at[0]) < reach && Math.abs(c.lat - v.at[1]) < reach
     })
+  }
+
+  private within(at: [number, number]) {
+    const c = this.map.getCenter()
+    return Math.hypot(c.lng - at[0], c.lat - at[1]) < 0.4
   }
 
   private place(origin: [number, number], alt: number, matrix: THREE.Matrix4) {
@@ -207,13 +252,24 @@ export class AtlasLayer implements CustomLayerInterface {
     let moving = false
     this.renderer.resetState()
 
-    if (zoom > 12 && this.models.old_town) {
+    if (zoom > 12 && this.models.old_town && this.within(CASTLE)) {
       if (this.castle === 'burning') { this.burn(calm ? 6 : now / 1000); moving = !calm }
       this.place(CASTLE, height(CASTLE), matrix)
       this.renderer.render(this.town, this.camera)
     }
 
-    if (this.fleet && this.near(zoom)) moving = this.drawFleet(matrix, height) || moving
+    if (zoom > 12 && this.within(TOWER)) {
+      if (!this.tower) {
+        this.tower = new THREE.Mesh(eiffel(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
+        this.tower.frustumCulled = false; this.paris.add(this.tower); this.tintParis(this.parisSide)
+      }
+      this.place(TOWER, height(TOWER), matrix)
+      this.renderer.render(this.paris, this.camera)
+    }
+
+    const beach = this.shore && zoom > 12.5 && this.within(this.shore.b.shore)
+    if (beach) moving = this.drawBeach(matrix) || moving
+    if (this.fleet && this.near(zoom)) moving = this.drawFleet(matrix, beach ? () => 0 : height) || moving
 
     // Figures keep roughly the same size on screen, and give way to towns close up.
     const near = THREE.MathUtils.clamp((10.5 - zoom) / 1.2, 0, 1)

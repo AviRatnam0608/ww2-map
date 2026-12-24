@@ -33,6 +33,6 @@ for (const s of STEPS) (s.attacks ?? []).forEach((t, i) => test(`${s.state} atta
   if (t.sea) return assert.equal(h, undefined, `starts on land: ${h?.name}`)
   assert.equal(h?.side, t.side, `starts on ${h?.name} (${h?.side})`)
 }))
-for (const s of STEPS) for (const v of s.fleet?.ships ?? []) test(`${s.state} ${v.name} is at sea`, () => {
+for (const s of STEPS) for (const v of s.fleet?.inshore ? [] : s.fleet?.ships ?? []) test(`${s.state} ${v.name} is at sea`, () => {
   assert.equal(holder(v.at, control.steps.indexOf(s.state)), undefined)
 })

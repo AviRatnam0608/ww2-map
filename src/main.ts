@@ -11,7 +11,7 @@ import { STEPS } from './story/steps'
 import { makeStyle } from './map/style'
 import { addHatching, controller, loadControl, showState, stateIndex, tintBlocks } from './map/control'
 import { showAttacks } from './map/arrows'
-import { AtlasLayer, CASTLE } from './three/layer'
+import { AtlasLayer, CASTLE, TOWER } from './three/layer'
 import { drawTimeline, drawLegend, drawStory, markDate } from './ui/panels'
 
 maplibregl.setWorkerUrl(workerUrl)
@@ -36,7 +36,8 @@ const EUROPE: maplibregl.LngLatBoundsLike = [[-32, 25], [66, 73]]
 const REGION: Record<string, maplibregl.LngLatBoundsLike> = { europe: EUROPE, plate: [[-76, -52], [-32, -18]] }
 const region = (i: number) => STEPS[i].region ?? 'europe'
 const CLOSEST = 18.5
-const CLOSEST_IN: Record<string, number> = { plate: 9 } // any nearer and the camera would be inside the enlarged ships
+/** Any nearer and the camera would be inside the enlarged ships. */
+const closest = (i: number) => (STEPS[i].fleet?.ships.some((v) => v.px) ? STEPS[i].camera.zoom + 3 : CLOSEST)
 let roaming = 'europe' // the region the map is currently held to, or '' while flying between two
 
 let active = 0
@@ -60,6 +61,7 @@ function show(i: number, fly = true) {
   showState(map, state)
   layer.muster(s.armies)
   layer.sail(s.fleet, cam(i).zoom)
+  layer.land(s.beach, s.fleet)
   showAttacks(map, s.attacks ?? [])
   ;(map.getSource('armies') as maplibregl.GeoJSONSource).setData({
     type: 'FeatureCollection',
@@ -68,9 +70,10 @@ function show(i: number, fly = true) {
       ...(s.fleet?.ships ?? []).map((v) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: v.at }, properties: { kind: 'ship', side: v.side, text: v.name } })),
     ],
   })
+  layer.tintParis(controller(TOWER, state)?.side ?? 'neutral')
   layer.dress(s.castle, controller(CASTLE, state)?.side ?? 'neutral')
   tintBlocks(map)
-  if (s.camera.zoom > 12 || STEPS[i + 1]?.camera.zoom > 12) void layer.load()
+  if ([s, STEPS[i + 1]].some((x) => x && x.camera.zoom > 12 && Math.abs(x.camera.center[0] - CASTLE[0]) < 0.3)) void layer.load()
   cards.forEach((c, k) => c.classList.toggle('active', k === i))
   markDate(i)
   caution()
@@ -86,12 +89,14 @@ function caution() {
 /** Hold the map to the region of the current step, once it has arrived there. */
 function settle() {
   const want = region(active), box = maplibregl.LngLatBounds.convert(REGION[want])
-  if (roaming !== want && box.contains(map.getCenter())) { roaming = want; map.setMaxBounds(box); map.setMaxZoom(CLOSEST_IN[want] ?? CLOSEST) }
+  if (roaming !== want && box.contains(map.getCenter())) { roaming = want; map.setMaxBounds(box) }
+  if (map.getZoom() <= closest(active) && map.getMaxZoom() !== closest(active)) map.setMaxZoom(closest(active))
 }
 function flyHere() {
   setExploring(false)
   const far = roaming !== region(active)
-  if (far) { roaming = ''; map.setMaxBounds(null); map.setMaxZoom(CLOSEST) }
+  map.setMaxZoom(CLOSEST)
+  if (far) { roaming = ''; map.setMaxBounds(null) }
   if (calm) map.jumpTo(cam(active))
   else map.flyTo({ ...cam(active), duration: far ? 4200 : 2600, essential: true })
 }
@@ -128,6 +133,16 @@ addEventListener('keydown', (e) => {
 
 resume.addEventListener('click', flyHere)
 phone.addEventListener('change', () => { layer.sail(STEPS[active].fleet, cam(active).zoom); if (!exploring) flyHere() })
+
+// Cards change height with the window's width (turning a phone, say), so keep the text on the step the map shows.
+let width = innerWidth
+addEventListener('resize', () => {
+  if (innerWidth === width) return
+  width = innerWidth
+  const c = cards[active]
+  heading = active
+  story.scrollTo({ top: c.offsetTop + Math.min(0, (c.offsetHeight - story.clientHeight) / 2), behavior: 'instant' })
+})
 
 Promise.all([loadControl(), map.once('style.load')]).then(() => {
   addHatching(map)

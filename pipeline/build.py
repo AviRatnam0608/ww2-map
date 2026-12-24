@@ -1,27 +1,40 @@
 """Build public/data/control.json and fronts.json: one map state per story step."""
-import json, pathlib
+import json, math, pathlib
 from multiprocessing import Pool
-from shapely import coverage_simplify, get_num_coordinates, set_precision, to_geojson
-from shapely.geometry import MultiLineString, Polygon
+from shapely import affinity, coverage_simplify, get_num_coordinates, set_precision, to_geojson
+from shapely.geometry import MultiLineString, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 import fronts, geo
 
 OUT = geo.ROOT.parent / "public" / "data"
 STEPS = ["1939-09-01", "1939-09-03", "1939-09-09", "1939-09-17", "1939-09-28", "1939-10-06",
-         "1939-10-14", "1939-11-30", "1939-12-13"]
+         "1939-10-14", "1939-11-30", "1939-12-13",
+         "1940-02-11", "1940-02-16", "1940-03-13", "1940-04-09", "1940-05-10", "1940-05-21", "1940-05-26", "1940-06-14", "1940-06-25"]
 MONTH = {"1939-09-28": "1939-09", "1939-10-06": "1939-10"}
 OVERLAPS = {2839234, 2694422, 2694430}  # border lines and a mis-dated duplicate
 
 AXIS = {"German Reich", "Slovak Republic", "Slovak State"}
+OCCUPIED_1940 = {"Military Administration in Belgium and Northern France", "Alsace-Lorraine", "Occupied France"}
 AXIS_ALIGNED = {"Italy", "Italian protectorate of Albania", "Italian Libya", "Italian Islands of the Aegean"}
 WEST = {"United Kingdom", "French Republic", "French protectorate in Morocco", "French protectorate of Tunisia",
         "British Cyprus", "Crown Colony of Malta", "Palestine Mandate", "Emirate of Transjordan", "Gibraltar",
         "Lebanese Republic", "Syrian Republic", "Guernsey", "Jersey", "Isle of Man"}
 
 
+LOW = {"Belgium", "Kingdom of the Netherlands", "Luxembourg"}
+VICHY = {"French protectorate in Morocco", "French protectorate of Tunisia", "Lebanese Republic", "Syrian Republic", "French State"}
+BALTIC = {"Estonia", "Latvia", "Lithuania"}
+
+
 def side(name, d):
     """(side, status). 'aligned' = committed to a side but not at war yet."""
     if name in AXIS: return "axis", "home"
+    if d >= "1940-04-09" and name == "Denmark": return "axis", "occupied"
+    if d >= "1940-04-09" and name == "Norway": return ("allied", "home") if d < "1940-06-10" else ("axis", "occupied")
+    if d >= "1940-05-10" and name in LOW: return ("allied", "home") if d < "1940-05-28" else ("axis", "occupied")
+    if d >= "1940-06-25" and name in VICHY: return "neutral", "home"  # Vichy France and its empire left the war
+    if name in OCCUPIED_1940: return "axis", "occupied"
+    if d >= "1940-06-17" and name in BALTIC: return "soviet", "occupied"
     if name in AXIS_ALIGNED: return "axis", "home" if d >= "1940-06-10" else "aligned"
     if name in WEST: return "allied", "home" if d >= "1939-09-03" else "aligned"
     if name == "Poland": return "allied", "home"
@@ -52,6 +65,29 @@ def lines(g):
     return linemerge(m) if m.geom_type == "MultiLineString" else m
 
 
+def split_1940(cells, d):
+    """Divide Finland, Norway, the Low Countries and France between the two armies."""
+    out = []
+    for g, s, st, name in cells:
+        held = None
+        if name == "Finland" and d in fronts.FINLAND_TAKEN:
+            gone = geo.polys(g.intersection(unary_union([Polygon(p).buffer(0) for p in fronts.FINLAND_TAKEN[d]])))
+            out += [[geo.polys(g.difference(gone)), s, st, name], [gone, "soviet", "occupied", name]]
+            continue
+        if name == "Norway" and d in fronts.NORWAY_TAKEN:
+            spots, south = fronts.NORWAY_TAKEN[d]
+            km = lambda lo, la, r: affinity.scale(Point(lo, la).buffer(r / 111.2), 1 / math.cos(math.radians(la)), 1)
+            taken = [km(*p) for p in spots] + ([box(-20, 40, 50, south)] if south else [])
+            held = geo.polys(g.difference(unary_union(taken)))
+        elif d in fronts.WEST_HELD and name in LOW | {"French Republic"}:
+            north, south = fronts.WEST_HELD[d]
+            areas = [Polygon(p).buffer(0) for p in north if name != "Luxembourg"] + ([Polygon(south).buffer(0)] if name == "French Republic" else [])
+            held = geo.polys(g.intersection(unary_union(areas))) if areas else Polygon()
+        if held is None: out.append([g, s, st, name])
+        else: out += [[held, "allied", "home", name], [geo.polys(g.difference(held)), "axis", "occupied", name]]
+    return out
+
+
 def state(d):
     land, P = geo.land(), polities(d)
     P.setdefault("Free City of Danzig", geo.assemble(2691478))  # annexed 1 Sep; OHM leaves a gap until 26 Oct
@@ -60,6 +96,12 @@ def state(d):
     poland = P["Poland"]
     if d >= "1939-10-06":  # OHM already gives the east to the USSR on this date
         P["Soviet Union"] = P["Soviet Union"].difference(poland)
+    if d == "1940-06-25":  # the armistice: Germany holds the north and west, Vichy the rest
+        before = polities("1940-06-14")
+        P["Latvia"] = before["Latvia"]  # OHM has no entry between the Soviet occupation and annexation
+        fr, free = P["French State"], Polygon(fronts.FREE_ZONE).buffer(0)
+        P["Alsace-Lorraine"] = geo.polys(before["French Republic"].difference(unary_union([fr, P["Military Administration in Belgium and Northern France"]]).buffer(0.003)))
+        P["Occupied France"], P["French State"] = geo.polys(fr.difference(free)), geo.polys(fr.intersection(free))
     cells, certain = [], True
     small_first = sorted(P.items(), key=lambda kv: kv[1].area)
     taken = Polygon()
@@ -91,7 +133,7 @@ def state(d):
         ussr = geo.polys(pl.difference(polities("1939-11-30")["German Reich"].buffer(0.002))); held = Polygon()
         cells += [[geo.polys(pl.difference(ussr)), "axis", "occupied", "Poland"], [ussr, "soviet", "occupied", "Poland"]]
     cells.append([held, "allied", "home", "Poland"])
-    cells = [c for c in cells if not c[0].is_empty]
+    cells = [c for c in split_1940(cells, d) if not c[0].is_empty]
 
     simp = coverage_simplify([c[0] for c in cells], 0.012)
     for c, g in zip(cells, simp):
@@ -105,10 +147,19 @@ def state(d):
     pol = pick(lambda c: c[1] == "allied" and c[3] == "Poland")
     front = [("axis", lines(pol.boundary.intersection(enemy_axis))), ("soviet", lines(pol.boundary.intersection(enemy_sov)))]
     finn = pick(lambda c: c[1] == "finland")
-    if not finn.is_empty:  # first day of the Winter War: the front is the border itself
-        front.append(("soviet", lines(finn.boundary.intersection(enemy_sov))))
+    if not finn.is_empty:  # on the first day of the Winter War the front is the border itself
+        front.append(("soviet", lines(finn.boundary.intersection(enemy_sov).difference(Polygon(fronts.LADOGA))), "estimated" if d in fronts.FINLAND_TAKEN else "documented"))
+    if d >= "1940-04-09":
+        west = pick(lambda c: c[1] == "allied" and c[2] == "home")
+        ln = lines(west.boundary.intersection(enemy_axis))
+        north, main_front = box(0, 57, 40, 72), box(-10, 36.5, 20, 57)
+        front.append(("axis", lines(ln.intersection(north)), "estimated"))
+        if d >= "1940-05-10":  # on 10 May the attack is only just crossing the border
+            front.append(("axis", lines(ln.intersection(main_front)), "documented" if d == "1940-05-10" else "estimated"))
     demarc = lines(pick(lambda c: c[1:] == ["axis", "occupied", "Poland"]).boundary.intersection(
         pick(lambda c: c[1:] == ["soviet", "occupied", "Poland"]).buffer(0.004)))
+    if d == "1940-06-25":
+        demarc = lines(unary_union([demarc, lines(pick(lambda c: c[3] == "Occupied France").boundary.intersection(pick(lambda c: c[3] == "French State").buffer(0.004)))]))
     whole = {n: geo.polys(unary_union([c[0] for c in cells if c[3] == n])) for n in sorted({c[3] for c in cells})}
     names = list(whole)
     border = []  # one line per pair of neighbours, so unchanged borders are stored once
@@ -123,7 +174,7 @@ def state(d):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    with Pool(6) as p:
+    with Pool(8) as p:
         states = p.map(state, STEPS, chunksize=1)
     feats, lfeats = {}, {}
 
@@ -135,8 +186,8 @@ def main():
     for i, (d, cells, front, demarc, border, cert) in enumerate(states):
         for g, s, st, name in cells:
             put(feats, g, {"side": s, "status": st, "name": name}, i)
-        for s, g in front:
-            put(lfeats, set_precision(g, 0.001), {"kind": "front", "against": s, "certainty": cert}, i)
+        for s, g, *own in front:
+            put(lfeats, set_precision(g, 0.001), {"kind": "front", "against": s, "certainty": own[0] if own else cert}, i)
         put(lfeats, set_precision(demarc, 0.001), {"kind": "demarcation", "certainty": cert}, i)
         for pair, ln in border:
             put(lfeats, set_precision(ln, 0.001), {"kind": "border", "pair": pair, "certainty": "documented"}, i)

@@ -1,6 +1,6 @@
 # Europe at War: a 3D atlas
 
-A scroll-driven 3D map of the Second World War in Europe. It currently covers September to December 1939: the invasion of Poland, the first battles at sea and the start of the Winter War.
+A scroll-driven 3D map of the Second World War in Europe. It currently covers September 1939 to June 1940: Poland, the Winter War, Norway, Dunkirk and the fall of France.
 
 Scroll to follow the story, or use the timeline. Drag, pinch or Ctrl/⌘ + scroll to explore, then press **Resume story** to return.
 
@@ -47,7 +47,10 @@ The finished 3D models are included. Rebuilding them needs Blender 5.3 and a War
 - **Borders and month-end control** come from published datasets.
 - **Front lines within a month** are estimates, drawn against the maps in Kennedy's history and the US Military Academy atlas. They appear dashed.
 - **Army sizes:** German figures are Kennedy's for 1 September 1939. Polish and Soviet figures are estimates, except the Lwów garrison. For the Winter War, the Karelian Isthmus totals are published figures and the rest are estimates.
-- **Ships** are simple models. At Scapa Flow they are true to size but closer together than they were. In the River Plate scene they are greatly enlarged and their positions are simplified.
+- **Winter War:** the line on the Karelian Isthmus follows a published map. Soviet-held areas further north are rough estimates.
+- **Norway and France, 1940:** the 21 May and 26 May lines are traced from US Military Academy maps. The German-held areas in Norway, the 14 June line and France's demarcation line are drawn by hand from town positions. Army sizes are estimates from division counts.
+- **Ships** are simple models. At Scapa Flow, in Jøssingfjord and in the Oslofjord they are true to size but closer together than they were. In the River Plate, Norway and Dunkirk scenes they are greatly enlarged and their positions are simplified.
+- **The Dunkirk beach scene** is an illustration. Soldiers and small boats are enlarged and far fewer than there were, the waiting ships are moved closer to shore, and the beach is drawn at a simplified width.
 - **Plain buildings** follow today's streets, not 1939's.
 
 ## Credits
@@ -58,4 +61,5 @@ The finished 3D models are included. Rebuilding them needs Blender 5.3 and a War
 - Terrain: Mapzen terrain tiles, AWS Open Data
 - Coastlines: Natural Earth (public domain)
 - Fronts and strengths: R. M. Kennedy, [*The German Campaign in Poland (1939)*](https://www.ibiblio.org/hyperwar/USA/DAP-Poland/index.html), US Army, 1956
-- Photos: Wikimedia Commons, public domain. Each photo links to its source when enlarged.
+- 1940 fronts: US Military Academy campaign maps 11 to 15 (public domain)
+- Photos: Wikimedia Commons, public domain, except the Danish position at Åbenrå (Thy Christensen / National Museum of Denmark, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)). Each photo links to its source when enlarged.

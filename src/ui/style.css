@@ -35,7 +35,10 @@ figcaption { margin-top: 5px; font-size: 13px; line-height: 1.35; color: var(--s
 button { font: 600 17px var(--head); color: var(--ink); cursor: pointer; }
 #resume { position: fixed; top: 16px; left: calc(50% + 210px); transform: translateX(-50%); padding: 10px 20px; border: 0; border-radius: 6px; background: var(--ink); color: var(--paper); font-size: 19px; box-shadow: 0 4px 14px rgb(43 40 34 / .3); }
 #timeline { position: fixed; left: 444px; right: 10px; bottom: 10px; height: 84px; display: flex; align-items: center; gap: 18px; padding-left: 20px; background: var(--paper); border-radius: 6px; box-shadow: 0 4px 14px rgb(43 40 34 / .2); }
-#timeline strong { font: 700 28px var(--head); }
+.years { display: grid; gap: 4px; }
+.years button { padding: 3px 10px; border: 0; border-radius: 6px; background: none; color: var(--soft); font: 700 22px/1.2 var(--head); }
+.years button:hover { background: #e9e1cf; }
+.years button[aria-current] { background: var(--ink); color: var(--paper); }
 .scroller { flex: 1; min-width: 0; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-behavior: smooth; }
 .scroller::-webkit-scrollbar { display: none; }
 .track { position: relative; height: 100%; min-width: 820px; }
@@ -72,7 +75,7 @@ button { font: 600 17px var(--head); color: var(--ink); cursor: pointer; }
   .photos { order: 5; margin: 4px 0 14px; } .step h3, .step dl { order: 5; } .sources { order: 6; }
   h1 { font-size: 34px; margin-bottom: 10px; padding-bottom: 10px; } h2 { font-size: 27px; }
   #timeline { left: 0; right: 0; bottom: 0; height: 84px; gap: 12px; padding-left: 14px; border-radius: 0; border-top: 1px solid var(--line); box-shadow: none; }
-  #timeline strong { font-size: 22px; }
+  .years button { font-size: 18px; padding: 4px 8px; }
   #resume { top: auto; bottom: calc(40dvh + 98px); left: 50%; }
   #note { top: 10px; left: 10px; max-width: 200px; }
   #legend { left: 10px; right: auto; bottom: calc(40dvh + 96px); }
