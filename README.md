@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes the finished site to `dist/`.
+`npm run build` writes the finished site to `dist/`. Every push to `main` builds and publishes it to https://aviratnam0608.github.io/ww2-map/.
 
 ## Layout
 
