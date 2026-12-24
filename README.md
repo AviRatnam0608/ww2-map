@@ -1,6 +1,6 @@
 # Europe at War: a 3D atlas
 
-A scroll-driven 3D map of the Second World War in Europe. It currently covers the invasion of Poland, 1 September to 6 October 1939.
+A scroll-driven 3D map of the Second World War in Europe. It currently covers September to December 1939: the invasion of Poland, the first battles at sea and the start of the Winter War.
 
 Scroll to follow the story, or use the timeline. Drag, pinch or Ctrl/⌘ + scroll to explore, then press **Resume story** to return.
 
@@ -46,7 +46,8 @@ The finished 3D models are included. Rebuilding them needs Blender 5.3 and a War
 
 - **Borders and month-end control** come from published datasets.
 - **Front lines within a month** are estimates, drawn against the maps in Kennedy's history and the US Military Academy atlas. They appear dashed.
-- **Army sizes:** German figures are Kennedy's for 1 September 1939. Polish and Soviet figures are estimates, except the Lwów garrison.
+- **Army sizes:** German figures are Kennedy's for 1 September 1939. Polish and Soviet figures are estimates, except the Lwów garrison. For the Winter War, the Karelian Isthmus totals are published figures and the rest are estimates.
+- **Ships** are simple models. At Scapa Flow they are true to size but closer together than they were. In the River Plate scene they are greatly enlarged and their positions are simplified.
 - **Plain buildings** follow today's streets, not 1939's.
 
 ## Credits

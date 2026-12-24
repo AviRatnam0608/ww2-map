@@ -4,8 +4,9 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { SIDE, mix, type Side } from '../sides'
-import type { Army, Step } from '../story/steps'
+import type { Army, Fleet, Step, Vessel } from '../story/steps'
 import { soldier } from './figures'
+import { SHIP, ship, wake, type ShipKind } from './ships'
 
 export const CASTLE: [number, number] = [21.0149, 52.2479]
 export const MEN_PER_FIGURE = 10_000
@@ -13,6 +14,7 @@ const ANCHOR: [number, number] = [20, 52] // figures are placed relative to this
 const TINT: Record<string, number> = { wall: 0.22, roof: 0.88, detail: 0.06 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
+interface Hull { v: Vessel; body: THREE.Mesh; foam?: THREE.Mesh }
 interface Block { army: Army; mesh: THREE.InstancedMesh; spots: [number, number][]; size: number; target: number }
 
 export class AtlasLayer implements CustomLayerInterface {
@@ -30,12 +32,20 @@ export class AtlasLayer implements CustomLayerInterface {
   private castle: Step['castle'] = 'intact'
   private side: Side = 'allied'
   private last = 0
+  private sea = new THREE.Scene()
+  private fleet?: Fleet
+  private hulls: Hull[] = []
+  private shapes: Partial<Record<ShipKind, THREE.BufferGeometry>> = {}
+  private foamShape = wake()
+  private fumes!: THREE.InstancedMesh
+  private fire!: THREE.InstancedMesh
+  private tracks!: THREE.InstancedMesh
 
   onAdd(map: Map, gl: WebGLRenderingContext | WebGL2RenderingContext) {
     this.map = map
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl as WebGL2RenderingContext, antialias: true })
     this.renderer.autoClear = false
-    for (const s of [this.town, this.field]) {
+    for (const s of [this.town, this.field, this.sea]) {
       s.add(new THREE.HemisphereLight('#f4f8ff', '#cfc4ae', 2.7))
       const sun = new THREE.DirectionalLight('#fff0d6', 2.5)
       sun.position.set(-0.8, 1.1, 0.75); s.add(sun)
@@ -43,7 +53,66 @@ export class AtlasLayer implements CustomLayerInterface {
     const puff = new THREE.IcosahedronGeometry(1, 1)
     this.smoke = new THREE.InstancedMesh(puff, new THREE.MeshLambertMaterial({ color: '#6d665f', transparent: true, opacity: 0.55, depthWrite: false }), 60)
     this.flames = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 3.4, 6), new THREE.MeshBasicMaterial({ color: '#ff8a2b' }), 26)
+    this.fumes = new THREE.InstancedMesh(puff, new THREE.MeshLambertMaterial({ color: '#5f5a55', transparent: true, opacity: 0.5, depthWrite: false }), 200)
+    this.fire = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 3.4, 6), new THREE.MeshBasicMaterial({ color: '#ff8a2b' }), 80)
+    this.tracks = new THREE.InstancedMesh(puff, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false }), 160)
+    for (const m of [this.fumes, this.fire, this.tracks]) { m.frustumCulled = false; m.visible = false; this.sea.add(m) }
     for (const m of [this.smoke, this.flames]) { m.frustumCulled = false; m.visible = false; this.town.add(m) }
+  }
+
+  /** Put a step's ships on the water, or clear them away. */
+  sail(fleet?: Fleet) {
+    for (const h of this.hulls) for (const m of [h.body, h.foam]) if (m) { this.sea.remove(m); (m.material as THREE.Material).dispose() }
+    this.fleet = fleet
+    this.hulls = (fleet?.ships ?? []).map((v) => {
+      const body = new THREE.Mesh((this.shapes[v.kind] ??= ship(v.kind)), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, color: new THREE.Color(mix('#ffffff', SIDE[v.side].color, 0.8)).multiplyScalar(0.62) }))
+      const foam = v.moving ? new THREE.Mesh(this.foamShape, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })) : undefined
+      for (const m of [body, foam]) if (m) { m.frustumCulled = false; this.sea.add(m) }
+      return { v, body, foam }
+    })
+    this.map.triggerRepaint()
+  }
+
+  /** Smoke, fire, gun flashes and torpedo tracks, all placed in ship lengths. Returns true while anything moves. */
+  private drawFleet(matrix: THREE.Matrix4, zoom: number, height: (p: [number, number]) => number) {
+    const f = this.fleet!, t = calm ? 3 : performance.now() / 1000, o = maplibregl.MercatorCoordinate.fromLngLat(f.anchor), s = o.meterInMercatorCoordinateUnits()
+    const px = 1 / (512 * 2 ** zoom * s), y0 = height(f.anchor), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), still = new THREE.Quaternion()
+    const rnd = (i: number) => { const r = Math.sin(i * 127.1) * 43758.5453; return r - Math.floor(r) }
+    let puffs = 0, flares = 0, dots = 0
+    const put = (mesh: THREE.InstancedMesh, n: number, p: THREE.Vector3, sx: number, sy = sx, sz = sx, turn = still) => mesh.setMatrixAt(n, m.compose(p, turn, new THREE.Vector3(sx, sy, sz)))
+    for (const { v, body, foam } of this.hulls) {
+      const c = maplibregl.MercatorCoordinate.fromLngLat(v.at), size = Math.max(SHIP[v.kind].length, (v.px ?? 0) * THREE.MathUtils.clamp(this.map.getContainer().clientWidth / 1000, 0.6, 1) * px)
+      const base = new THREE.Vector3((c.x - o.x) / s, height(v.at), (c.y - o.y) / s)
+      q.setFromAxisAngle(up, Math.PI - (v.heading * Math.PI) / 180)
+      const spot = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).multiplyScalar(size).applyQuaternion(q).add(base)
+      body.position.copy(base); body.scale.setScalar(size)
+      body.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(v.sinking ? -0.035 : 0, 0, v.sinking ? 0.2 : v.moving ? Math.sin(t * 0.9 + v.heading) * 0.03 : 0)))
+      if (v.sinking) body.position.y -= size * 0.012
+      if (foam) { foam.position.copy(base); foam.position.y += size * 0.002; foam.scale.setScalar(size); foam.quaternion.copy(q) }
+      if (v.burning) {
+        for (let i = 0; i < 56; i++) {
+          const life = (t * 0.06 + rnd(i + 1)) % 1, r = size * (0.03 + life * 0.085) * Math.min(1, (1 - life) * 2.4)
+          const p = spot((rnd(i + 9) - 0.5) * 0.05, 0.08, (rnd(i + 5) - 0.5) * (v.sinking ? 0.5 : 0.35))
+          p.x += size * life * 0.28; p.y += size * life * 0.62; put(this.fumes, puffs++, p, r)
+        }
+        for (let i = 0; i < 12; i++) { const k = 0.7 + 0.5 * Math.abs(Math.sin(t * 5 + i * 1.9)); put(this.fire, flares++, spot((rnd(i) - 0.5) * 0.06, 0.07, (rnd(i + 3) - 0.5) * 0.45), size * 0.013 * k) }
+      }
+      if (v.firing !== undefined) for (const z of SHIP[v.kind].turrets) {
+        const beat = (t * 0.33 + rnd(v.heading + z * 10)) % 1, k = Math.max(0, 1 - beat * 7) // a short flash every few seconds
+        const a = (v.firing * Math.PI) / 180, p = spot(0, 0.085, z); p.x += Math.sin(a) * size * 0.09; p.z -= Math.cos(a) * size * 0.09
+        if (k > 0) put(this.fire, flares++, p, size * 0.02 * k)
+        const drift = Math.min(1, beat * 1.6); if (drift < 1) { p.x += Math.sin(a) * size * drift * 0.1; p.z -= Math.cos(a) * size * drift * 0.1; put(this.fumes, puffs++, p, size * (0.012 + drift * 0.03) * (1 - drift)) }
+      }
+    }
+    for (const { from, to } of f.torpedoes ?? []) {
+      const [a, b] = [from, to].map((p) => { const c = maplibregl.MercatorCoordinate.fromLngLat(p); return new THREE.Vector3((c.x - o.x) / s, y0 + 0.6, (c.y - o.y) / s) })
+      const run = calm ? 1 : Math.min(1, ((t * 0.12) % 1) * 1.35), n = 46
+      for (let i = 0; i < n; i++) { const k = i / n; if (k <= run) put(this.tracks, dots++, a.clone().lerp(b, k), 3.4 * (0.45 + 0.55 * (k / Math.max(run, 0.01))), 0.4, 3.4) }
+    }
+    for (const [mesh, n] of [[this.fumes, puffs], [this.fire, flares], [this.tracks, dots]] as const) { mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true }
+    this.place(f.anchor, 0, matrix)
+    this.renderer.render(this.sea, this.camera)
+    return !calm
   }
 
   /** Landmark files load only when the reader gets near them. */
@@ -95,6 +164,12 @@ export class AtlasLayer implements CustomLayerInterface {
     this.map.triggerRepaint()
   }
 
+  /** Skip the fleet (and its constant redrawing) when it is far off screen or too small to see. */
+  private near([lng, lat]: [number, number], zoom: number) {
+    const c = this.map.getCenter(), reach = 1500 / 2 ** zoom
+    return Math.abs(c.lng - lng) < reach && Math.abs(c.lat - lat) < reach && (zoom > 11 || this.hulls.some((h) => h.v.px))
+  }
+
   private place(origin: [number, number], alt: number, matrix: THREE.Matrix4) {
     const c = maplibregl.MercatorCoordinate.fromLngLat(origin, alt), s = c.meterInMercatorCoordinateUnits()
     const model = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).scale(new THREE.Vector3(s, -s, s)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2))
@@ -131,6 +206,8 @@ export class AtlasLayer implements CustomLayerInterface {
       this.place(CASTLE, height(CASTLE), matrix)
       this.renderer.render(this.town, this.camera)
     }
+
+    if (this.fleet && this.near(this.fleet.anchor, zoom)) moving = this.drawFleet(matrix, zoom, height) || moving
 
     // Figures keep roughly the same size on screen, and give way to towns close up.
     const near = THREE.MathUtils.clamp((10.5 - zoom) / 1.2, 0, 1)

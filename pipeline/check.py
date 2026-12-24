@@ -5,9 +5,9 @@ from shapely.geometry import Point, shape
 import geo
 
 DATA = geo.ROOT.parent / "public" / "data"
-N, X, XO, A, AO, S, SO, XA, AA = ("neutral", None), ("axis", "home"), ("axis", "occupied"), ("allied", "home"), ("allied", "occupied"), \
-    ("soviet", "home"), ("soviet", "occupied"), ("axis", "aligned"), ("allied", "aligned")
-# steps:        1 Sep 3 Sep 9 Sep 17 Sep 28 Sep 6 Oct. None = contested that day, not asserted
+N, X, XO, A, AO, S, SO, XA, AA, F = ("neutral", None), ("axis", "home"), ("axis", "occupied"), ("allied", "home"), ("allied", "occupied"), \
+    ("soviet", "home"), ("soviet", "occupied"), ("axis", "aligned"), ("allied", "aligned"), ("finland", "home")
+# steps:        1 Sep 3 Sep 9 Sep 17 Sep 28 Sep 6 Oct 14 Oct 30 Nov 13 Dec. None = contested that day, not asserted
 TOWNS = {
     "Warsaw": (21.01, 52.23, A, A, A, A, XO, XO), "Modlin": (20.68, 52.44, A, A, A, A, A, XO),
     "Hel": (18.80, 54.61, A, A, A, A, A, XO), "Gdynia": (18.53, 54.50, A, A, A, XO, XO, XO),
@@ -40,6 +40,15 @@ TOWNS = {
         ("Košice", 21.26, 48.72), ("Bucharest", 26.10, 44.43), ("Chișinău", 28.83, 47.01), ("Belgrade", 20.46, 44.80), ("Sofia", 23.32, 42.70),
         ("Athens", 23.73, 37.98), ("Ankara", 32.86, 39.93)]},
 }
+LATER = {"Augustów": (SO,) * 3, "Suwałki": (XO,) * 3,  # the last three dates where they differ from 6 October
+    "Wilno": (SO, N, N),  # handed to Lithuania on 28 October
+    **{n: (N, F, F) for n in ("Helsinki", "Vyborg", "Petsamo", "Suomussalmi", "Sortavala", "Terijoki")},
+}
+TOWNS |= {n: (lo, la) + (N,) * 6 for n, lo, la in [
+    ("Petsamo", 31.17, 69.55), ("Suomussalmi", 28.91, 64.89), ("Sortavala", 30.69, 61.70), ("Terijoki", 29.70, 60.20), ("Tromsø", 18.95, 69.65), ("Narvik", 17.43, 68.44)]}
+TOWNS |= {"Murmansk": (33.08, 68.97) + (S,) * 6, "Petrozavodsk": (34.35, 61.79) + (S,) * 6, "Kronstadt": (29.77, 59.99) + (S,) * 6,
+          "Kirkwall": (-2.96, 58.98, AA) + (A,) * 5, "Augustów": (22.98, 53.84, A, A, A, None, None, None), "Suwałki": (22.93, 54.10, A, A, A, None, None, None)}
+TOWNS = {n: (*v, *LATER.get(n, (v[-1],) * 3)) for n, v in TOWNS.items()}
 
 
 def main():

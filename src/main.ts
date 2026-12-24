@@ -28,9 +28,14 @@ drawTimeline($('timeline'), goTo)
 const room = () => (phone.matches ? { top: 0, bottom: Math.round(innerHeight * 0.4) + 84, left: 0, right: 0 } : { top: 0, bottom: 80, left: 420, right: 0 })
 /** Small screens need to stand further back to show the same area. */
 const cam = (i: number) => {
-  const c = STEPS[i].camera
-  return { ...c, zoom: c.zoom - (phone.matches ? (c.zoom > 12 ? 0.7 : 1.1) : 0), padding: room() }
+  const { phoneZoom, ...c } = STEPS[i].camera
+  return { ...c, zoom: phone.matches ? phoneZoom ?? c.zoom - (c.zoom > 12 ? 0.7 : 1.1) : c.zoom, padding: room() }
 }
+
+const EUROPE: maplibregl.LngLatBoundsLike = [[-32, 25], [66, 73]]
+const REGION: Record<string, maplibregl.LngLatBoundsLike> = { europe: EUROPE, plate: [[-76, -52], [-32, -18]] }
+const region = (i: number) => STEPS[i].region ?? 'europe'
+let roaming = 'europe' // the region the map is currently held to, or '' while flying between two
 
 let active = 0
 let exploring = false
@@ -39,7 +44,7 @@ let heading: number | null = null
 
 const map = new maplibregl.Map({
   container: 'map', style: makeStyle(), center: STEPS[0].camera.center, zoom: 3.6, pitch: 18, maxPitch: 75, minZoom: 2.8, maxZoom: 18.5,
-  maxBounds: [[-32, 25], [66, 73]], attributionControl: false, canvasContextAttributes: { antialias: true },
+  maxBounds: EUROPE, attributionControl: false, canvasContextAttributes: { antialias: true },
 })
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
@@ -52,22 +57,41 @@ function show(i: number, fly = true) {
   const s = STEPS[i], state = stateIndex(s.state)
   showState(map, state)
   layer.muster(s.armies)
+  layer.sail(s.fleet)
   showAttacks(map, s.attacks ?? [])
   ;(map.getSource('armies') as maplibregl.GeoJSONSource).setData({
     type: 'FeatureCollection',
-    features: s.armies.map((a) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: a.at }, properties: { side: a.side, text: `${a.name}\n~${a.men.toLocaleString('en')}` } })),
+    features: [
+      ...s.armies.map((a) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: a.at }, properties: { kind: 'army', side: a.side, text: `${a.name}\n~${a.men.toLocaleString('en')}` } })),
+      ...(s.fleet?.ships ?? []).map((v) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: v.at }, properties: { kind: 'ship', side: v.side, text: v.name } })),
+    ],
   })
   layer.dress(s.castle, controller(CASTLE, state)?.side ?? 'neutral')
   tintBlocks(map)
   if (s.camera.zoom > 12 || STEPS[i + 1]?.camera.zoom > 12) void layer.load()
   cards.forEach((c, k) => c.classList.toggle('active', k === i))
   markDate(i)
+  caution()
   if (fly) flyHere()
+}
+const NOTE = note.textContent!
+/** The step's own caution, or the general one about modern streets when close to a town. */
+function caution() {
+  const own = STEPS[active].note
+  note.textContent = own ?? NOTE
+  note.hidden = own ? exploring && map.getZoom() < 4 : map.getZoom() <= 13.2
+}
+/** Hold the map to the region of the current step, once it has arrived there. */
+function settle() {
+  const want = region(active), box = maplibregl.LngLatBounds.convert(REGION[want])
+  if (roaming !== want && box.contains(map.getCenter())) { roaming = want; map.setMaxBounds(box) }
 }
 function flyHere() {
   setExploring(false)
+  const far = roaming !== region(active)
+  if (far) { roaming = ''; map.setMaxBounds(null) }
   if (calm) map.jumpTo(cam(active))
-  else map.flyTo({ ...cam(active), duration: 2600, essential: true })
+  else map.flyTo({ ...cam(active), duration: far ? 4200 : 2600, essential: true })
 }
 function goTo(i: number) {
   const k = Math.max(0, Math.min(STEPS.length - 1, i)), c = cards[k]
@@ -109,18 +133,22 @@ Promise.all([loadControl(), map.once('style.load')]).then(() => {
   map.addLayer(layer, 'city-dots')
   map.addSource('armies', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
   map.addLayer({
-    id: 'army-names', type: 'symbol', source: 'armies', maxzoom: 10,
+    id: 'army-names', type: 'symbol', source: 'armies', maxzoom: 10, filter: ['==', ['get', 'kind'], 'army'],
     layout: { 'text-field': ['get', 'text'], 'text-font': ['Noto Sans Bold'], 'text-size': 11.5, 'text-anchor': 'top', 'text-offset': [0, 1.7], 'text-optional': true },
-    paint: { 'text-color': ['match', ['get', 'side'], 'axis', SIDE.axis.deep, 'allied', SIDE.allied.deep, 'soviet', '#7a5006', '#333'], 'text-halo-color': 'rgba(255,253,246,.95)', 'text-halo-width': 1.8 },
+    paint: { 'text-color': ['match', ['get', 'side'], 'axis', SIDE.axis.deep, 'allied', SIDE.allied.deep, 'soviet', '#7a5006', 'finland', SIDE.finland.deep, '#333'], 'text-halo-color': 'rgba(255,253,246,.95)', 'text-halo-width': 1.8 },
+  })
+  map.addLayer({
+    id: 'ship-names', type: 'symbol', source: 'armies', filter: ['==', ['get', 'kind'], 'ship'],
+    layout: { 'text-field': ['get', 'text'], 'text-font': ['Noto Sans Bold'], 'text-size': 12.5, 'text-anchor': 'top', 'text-offset': [0, 2], 'text-max-width': 9, 'text-allow-overlap': true },
+    paint: { 'text-color': ['match', ['get', 'side'], 'axis', SIDE.axis.deep, SIDE.allied.deep], 'text-halo-color': 'rgba(255,253,246,.95)', 'text-halo-width': 1.8 },
   })
   for (const ev of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const)
     map.on(ev, (e: any) => { if (e.originalEvent) setExploring(true) })
   map.on('move', () => {
-    const close = map.getZoom() > 13.2
-    if (note.hidden === close) note.hidden = !close
+    caution()
     if (map.getZoom() > 12 && Math.hypot(map.getCenter().lng - CASTLE[0], map.getCenter().lat - CASTLE[1]) < 0.3) void layer.load()
   })
-  map.on('moveend', () => tintBlocks(map))
+  map.on('moveend', () => { settle(); tintBlocks(map) })
   story.addEventListener('scroll', followScroll, { passive: true })
   const mid = story.scrollTop
   show(0); if (mid) followScroll()

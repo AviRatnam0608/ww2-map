@@ -3,7 +3,7 @@ import { SIDE } from '../sides'
 import { CITIES } from './places'
 
 const TERRAIN = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
-const sideColor = (k: 'color' | 'deep'): any => ['match', ['get', 'side'], 'axis', SIDE.axis[k], 'allied', SIDE.allied[k], 'soviet', SIDE.soviet[k], SIDE.neutral[k]]
+const sideColor = (k: 'color' | 'deep'): any => ['match', ['get', 'side'], 'axis', SIDE.axis[k], 'allied', SIDE.allied[k], 'soviet', SIDE.soviet[k], 'finland', SIDE.finland[k], SIDE.neutral[k]]
 const none: any = ['==', ['get', 'side'], 'nobody'] // matches nothing until a date is shown
 
 /** Two copies ("a" and "b") of every dated layer, so one can fade in while the other fades out. */

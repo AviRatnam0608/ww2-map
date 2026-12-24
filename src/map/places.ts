@@ -8,6 +8,8 @@ const C: [string, number, number, number][] = [
   ['Poznań', 16.93, 52.41, 2], ['Lwów', 24.03, 49.84, 2], ['Wilno', 25.28, 54.69, 2], ['Brześć', 23.7, 52.1, 3], ['Lublin', 22.57, 51.25, 3],
   ['Białystok', 23.16, 53.13, 3], ['Kutno', 19.36, 52.23, 3], ['Radom', 21.15, 51.4, 3], ['Kaunas', 23.9, 54.9, 3], ['Riga', 24.11, 56.95, 2],
   ['Bratislava', 17.11, 48.15, 3], ['Bern', 7.45, 46.95, 2], ['Brussels', 4.35, 50.85, 2], ['Amsterdam', 4.9, 52.37, 2], ['Kock', 22.45, 51.64, 3],
+  ['Kirkwall', -2.96, 58.98, 3], ['Viipuri', 28.75, 60.71, 2], ['Petsamo', 31.17, 69.55, 2], ['Murmansk', 33.08, 68.97, 2], ['Suomussalmi', 28.91, 64.89, 3], ['Tallinn', 24.75, 59.43, 2],
+  ['Montevideo', -56.19, -34.9, 1], ['Buenos Aires', -58.38, -34.6, 1],
 ]
 export const CITIES = {
   type: 'FeatureCollection' as const,

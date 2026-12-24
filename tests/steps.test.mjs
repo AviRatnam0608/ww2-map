@@ -29,5 +29,10 @@ test('every photo exists and has a caption, credit and source page', () => {
   }
 })
 for (const s of STEPS) (s.attacks ?? []).forEach((t, i) => test(`${s.state} attack ${i + 1} (${t.side}) sets out from its own side's ground`, () => {
-  const h = holder(t.path[0], control.steps.indexOf(s.state)); assert.equal(h?.side, t.side, `starts on ${h?.name} (${h?.side})`)
+  const h = holder(t.path[0], control.steps.indexOf(s.state))
+  if (t.sea) return assert.equal(h, undefined, `starts on land: ${h?.name}`)
+  assert.equal(h?.side, t.side, `starts on ${h?.name} (${h?.side})`)
 }))
+for (const s of STEPS) for (const v of s.fleet?.ships ?? []) test(`${s.state} ${v.name} is at sea`, () => {
+  assert.equal(holder(v.at, control.steps.indexOf(s.state)), undefined)
+})

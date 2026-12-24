@@ -27,7 +27,9 @@ export function drawStory(root: HTMLElement) {
     const card = el('section', { className: 'step' }, el('article', {},
       ...(i === 0 ? [el('h1', {}, 'Europe at War, 1939')] : []),
       el('p', { className: 'date' }, s.date), el('h2', {}, s.title),
-      ...(s.photos ? [el('div', { className: 'photos' }, ...s.photos.map(figure))] : []), ...s.body.map((t) => el('p', {}, t)),
+      ...(s.photos ? [el('div', { className: 'photos' }, figure(s.photos[0]))] : []), ...s.body.map((t) => el('p', {}, t)),
+      ...(s.photos?.[1] ? [el('div', { className: 'photos more' }, ...s.photos.slice(1).map(figure))] : []),
+      ...(s.also ? [el('h3', {}, 'Also around this time'), el('dl', {}, ...s.also.flatMap(([when, what]) => [el('dt', {}, when), el('dd', {}, what)]))] : []),
       ...(i === 0 ? [el('p', { className: 'hint' }, 'Scroll to follow the story. Drag, pinch or Ctrl/⌘ + scroll to explore the map.')] : []), src))
     root.append(card)
     return card
@@ -58,11 +60,25 @@ export function drawTimeline(root: HTMLElement, go: (i: number) => void) {
     if (!s.button && prev && STEPS[prev.first].date === s.date) { prev.last = i; return }
     const b = el('button', { type: 'button', title: `${s.date}: ${s.title}`, className: s.button ? 'place' : 'day' }, s.button ?? s.date.split(' ')[0])
     b.setAttribute('aria-label', b.title)
-    b.style.left = at(day(s.date) + 0.5)
+    b.dataset.x = String((day(s.date) + 0.5 - start) / span)
     b.addEventListener('click', () => go(i)); track.append(b)
     stops.push({ b, first: i, last: i })
   })
   root.append(el('strong', {}, String(first.getUTCFullYear())), el('div', { className: 'scroller' }, track))
+  new ResizeObserver(spread).observe(track)
+}
+/** Days sit at their true place on the line, nudged right only where two would overlap. */
+function spread() {
+  let last = -Infinity
+  const w = track.clientWidth, days = new Map<string, number>()
+  for (const { b } of stops) {
+    const true_x = Number(b.dataset.x) * w
+    const x = b.className === 'day' ? Math.max(true_x, last + 35) : days.get(b.dataset.x!) ?? true_x
+    if (b.className === 'day') { last = x; days.set(b.dataset.x!, x) }
+    b.style.left = `${x}px`
+  }
+  const now = stops.find(({ b }) => b.hasAttribute('aria-current'))
+  if (now) done.style.width = now.b.style.left
 }
 export function markDate(i: number) {
   for (const { b, first, last } of stops) {

@@ -7,7 +7,8 @@ from shapely.ops import linemerge, unary_union
 import fronts, geo
 
 OUT = geo.ROOT.parent / "public" / "data"
-STEPS = ["1939-09-01", "1939-09-03", "1939-09-09", "1939-09-17", "1939-09-28", "1939-10-06"]
+STEPS = ["1939-09-01", "1939-09-03", "1939-09-09", "1939-09-17", "1939-09-28", "1939-10-06",
+         "1939-10-14", "1939-11-30", "1939-12-13"]
 MONTH = {"1939-09-28": "1939-09", "1939-10-06": "1939-10"}
 OVERLAPS = {2839234, 2694422, 2694430}  # border lines and a mis-dated duplicate
 
@@ -25,6 +26,7 @@ def side(name, d):
     if name in WEST: return "allied", "home" if d >= "1939-09-03" else "aligned"
     if name == "Poland": return "allied", "home"
     if name == "Soviet Union": return "soviet", "home"
+    if name == "Finland" and "1939-11-30" <= d < "1940-03-13": return "finland", "home"  # at war, but with neither side
     return "neutral", "home"
 
 
@@ -53,8 +55,10 @@ def lines(g):
 def state(d):
     land, P = geo.land(), polities(d)
     P.setdefault("Free City of Danzig", geo.assemble(2691478))  # annexed 1 Sep; OHM leaves a gap until 26 Oct
+    if "Poland" not in P:  # after the partition: 1939 Poland, less what its neutral neighbours were given
+        P["Poland"] = geo.polys(polities("1939-10-06")["Poland"].difference(unary_union([P["Lithuania"], P["Slovak Republic"]])))
     poland = P["Poland"]
-    if d == "1939-10-06":  # OHM already gives the east to the USSR on this date
+    if d >= "1939-10-06":  # OHM already gives the east to the USSR on this date
         P["Soviet Union"] = P["Soviet Union"].difference(poland)
     cells, certain = [], True
     small_first = sorted(P.items(), key=lambda kv: kv[1].area)
@@ -83,6 +87,9 @@ def state(d):
         ussr = unary_union([p for p in getattr(rest, "geoms", [rest]) if p.area > 0.3])
         held = geo.polys(unary_union([Polygon(fronts.HEL), Polygon(fronts.MODLIN)]).intersection(pl)) if d == "1939-09-28" else Polygon()
         cells += [[geo.polys(pl.difference(ussr).difference(held)), "axis", "occupied", "Poland"], [ussr, "soviet", "occupied", "Poland"]]
+    elif d >= "1939-10-14":  # the agreed line, from OHM. Wilno is Soviet-held until Lithuania gets it on 28 October
+        ussr = geo.polys(pl.difference(polities("1939-11-30")["German Reich"].buffer(0.002))); held = Polygon()
+        cells += [[geo.polys(pl.difference(ussr)), "axis", "occupied", "Poland"], [ussr, "soviet", "occupied", "Poland"]]
     cells.append([held, "allied", "home", "Poland"])
     cells = [c for c in cells if not c[0].is_empty]
 
@@ -97,6 +104,9 @@ def state(d):
     enemy_sov = pick(lambda c: c[1] == "soviet" and d >= "1939-09-17").buffer(0.004)
     pol = pick(lambda c: c[1] == "allied" and c[3] == "Poland")
     front = [("axis", lines(pol.boundary.intersection(enemy_axis))), ("soviet", lines(pol.boundary.intersection(enemy_sov)))]
+    finn = pick(lambda c: c[1] == "finland")
+    if not finn.is_empty:  # first day of the Winter War: the front is the border itself
+        front.append(("soviet", lines(finn.boundary.intersection(enemy_sov))))
     demarc = lines(pick(lambda c: c[1:] == ["axis", "occupied", "Poland"]).boundary.intersection(
         pick(lambda c: c[1:] == ["soviet", "occupied", "Poland"]).buffer(0.004)))
     whole = {n: geo.polys(unary_union([c[0] for c in cells if c[3] == n])) for n in sorted({c[3] for c in cells})}

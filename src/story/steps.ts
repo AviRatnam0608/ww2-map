@@ -1,9 +1,13 @@
 import type { Side } from '../sides'
+import type { ShipKind } from '../three/ships'
 
 export interface Army { id: string; name: string; side: Side; at: [number, number]; men: number; facing: number }
 export interface Photo { file: string; size: [number, number]; alt: string; caption: string; credit: string; /** file name on Wikimedia Commons */ page: string }
 /** One line of advance: a smooth curve through the points, tail first. */
-export interface Thrust { side: Side; path: [number, number][] }
+export interface Thrust { side: Side; path: [number, number][]; /** starts at sea, on nobody's ground */ sea?: boolean }
+/** A ship. px keeps it at least that long on screen; without it the ship is drawn at its true size. */
+export interface Vessel { name: string; kind: ShipKind; side: Side; at: [number, number]; heading: number; px?: number; moving?: boolean; burning?: boolean; sinking?: boolean; /** compass bearing of its target */ firing?: number }
+export interface Fleet { anchor: [number, number]; ships: Vessel[]; torpedoes?: { from: [number, number]; to: [number, number] }[] }
 export interface Step {
   id: string
   /** which map state to show; must exist in control.json */
@@ -11,9 +15,16 @@ export interface Step {
   date: string
   title: string
   body: string[]
-  camera: { center: [number, number]; zoom: number; pitch: number; bearing: number }
+  camera: { center: [number, number]; zoom: number; pitch: number; bearing: number; /** zoom on narrow screens, if the usual step back is not enough */ phoneZoom?: number }
   armies: Army[]
   attacks?: Thrust[]
+  fleet?: Fleet
+  /** related events worth a line but not a step of their own: [when, what] */
+  also?: [string, string][]
+  /** short caution shown over the map */
+  note?: string
+  /** which part of the world the reader can roam at this step */
+  region?: 'plate'
   photos?: Photo[]
   /** gives a step its own button beside its date */
   button?: string
@@ -41,6 +52,15 @@ const PHOTO = {
   shell: { file: 'castle-1941', size: [900, 606], alt: 'The castle courtyard with empty windows and no roofs', caption: 'The castle courtyard in 1941, its roofs gone.', credit: 'Unknown photographer, public domain', page: 'Castle Warsaw 1941.JPG' },
   handshake: { file: 'demarcation', size: [900, 673], alt: 'A German and a Soviet officer shake hands', caption: 'German and Soviet officers meet on the demarcation line, 20 September.', credit: 'TASS, public domain', page: 'Spotkanie Sojuszników.jpg' },
   treaty: { file: 'treaty', size: [732, 900], alt: 'Molotov signs at a desk while Ribbentrop and Stalin stand behind', caption: 'Molotov signs the treaty dividing Poland, Moscow, 28 September. Ribbentrop and Stalin stand behind.', credit: 'Unknown photographer, public domain', page: 'MolotovRibbentropStalin.jpg' },
+  athenia: { file: 'athenia-lifeboat', size: [900, 645], alt: 'A crowded lifeboat seen from the deck of a ship above', caption: 'Athenia survivors in a lifeboat beside the rescue ship City of Flint, September 1939.', credit: 'Press agency / Imperial War Museums, public domain', page: 'Sinking of Ss Athenia, September 1939 HU51008.jpg' },
+  royalOak: { file: 'royal-oak', size: [800, 600], alt: 'A battleship with two pairs of heavy guns forward', caption: 'HMS Royal Oak in 1937.', credit: 'Royal Navy photographer, public domain', page: 'HMS Royal Oak (08).jpg' },
+  survivors: { file: 'royal-oak-list', size: [595, 800], alt: 'Women with a pram crowd around a notice in a doorway', caption: 'Relatives read the list of Royal Oak survivors, October 1939.', credit: 'Press agency / Imperial War Museums, public domain', page: 'Ministry of Information Second World War Press Agency Print Collection HU2687.jpg' },
+  courageous: { file: 'courageous', size: [900, 577], alt: 'An aircraft carrier low in the water, trailing smoke', caption: 'HMS Courageous sinking, 17 September.', credit: 'Royal Navy official photographer, public domain', page: 'HMS Courageous sinking.jpg' },
+  evacuation: { file: 'karelia-evacuation', size: [900, 650], alt: 'A family with children sits on a loaded sledge in the snow', caption: 'A family leaves the Karelian Isthmus, 2 December 1939.', credit: 'SA-kuva, public domain', page: 'Evakointia-karjalan-kannaksella-1939-12-02.jpg' },
+  gunners: { file: 'finnish-machine-gun', size: [900, 590], alt: 'Soldiers in white snow clothing behind a machine gun in a snowy trench', caption: 'A Finnish machine-gun crew near Lemetti, later in the war, February 1940.', credit: 'SA-kuva, public domain', page: 'A Finnish Maxim M-32 machine gun nest during the Winter War.jpg' },
+  spee: { file: 'graf-spee', size: [900, 595], alt: 'A warship low in the water, burning, under thick smoke', caption: 'Admiral Graf Spee burns off Montevideo, 17 December 1939.', credit: 'Royal Navy official photographer, public domain', page: 'Admiral Graf Spee Flames.jpg' },
+  achilles: { file: 'achilles', size: [900, 682], alt: 'A cruiser at sea, seen past the guns of another ship', caption: 'HMS Achilles seen from HMS Ajax during the battle.', credit: 'Royal Navy official photographer, public domain', page: 'HMS Achilles (70).jpg' },
+  exeter: { file: 'exeter-damage', size: [900, 674], alt: 'Splinter holes in a gun turret and bridge', caption: 'Damage to HMS Exeter after the battle.', credit: 'Commander R. D. Ross, public domain', page: "Exeter'sDamage1939.jpg" },
 } satisfies Record<string, Photo>
 
 // German strengths on 1 September are Kennedy's (p. 77). He counts another 276,000 men held back
@@ -97,8 +117,13 @@ export const STEPS: Step[] = [
     body: ['Germany ignores an ultimatum to withdraw. Britain declares war at 11 a.m. and France at 5 p.m.',
       'Neither launches a major attack in the west. In Poland, German forces have already cut the corridor to the sea.'],
     camera: { center: [10, 51], zoom: 4.3, pitch: 30, bearing: 0 }, armies: [], castle: 'intact',
-    photos: [PHOTO.crowd],
-    sources: [wiki('Declarations_of_war_during_World_War_II')],
+    also: [
+      ['3 September', 'Australia and New Zealand also declare war. That evening the German submarine U-30 sinks the liner Athenia, killing 117 passengers and crew. Germany denies it.'],
+      ['5 September', 'The United States proclaims its neutrality.'],
+      ['6 and 10 September', 'South Africa, then Canada, declare war on Germany.'],
+    ],
+    photos: [PHOTO.crowd, PHOTO.athenia],
+    sources: [wiki('Declarations_of_war_during_World_War_II'), wiki('SS_Athenia_(1922)'), wiki('Neutrality_Acts_of_the_1930s')],
   },
   {
     id: 'bzura', state: '1939-09-09', date: '9 September 1939', title: 'Poland strikes back at the Bzura',
@@ -163,5 +188,73 @@ export const STEPS: Step[] = [
     camera: { center: [21, 51.9], zoom: 5.5, pitch: 38, bearing: 0 }, armies: [], castle: 'burned',
     photos: [PHOTO.handshake, PHOTO.treaty],
     sources: [wiki('Battle_of_Kock_(1939)'), wiki('German–Soviet_Boundary_and_Friendship_Treaty')],
+  },
+  {
+    id: 'scapa', state: '1939-10-14', date: '14 October 1939', title: 'A U-boat inside Scapa Flow',
+    body: ['Just after midnight, U-47 slips through a gap in the defences of Britain’s main naval base, in Orkney. Its first torpedoes do little damage, and the crew of the battleship Royal Oak suspect an accident on board.',
+      'At 1:16 a.m. three more torpedoes hit. The ship sinks in 13 minutes. Of the 835 men who die, 134 are boys under 18.'],
+    camera: { center: [-2.9862, 58.9293], zoom: 16, pitch: 62, bearing: 14 }, armies: [], castle: 'burned',
+    fleet: {
+      anchor: [-2.9858, 58.9305],
+      ships: [
+        { name: 'HMS Royal Oak', kind: 'royalOak', side: 'allied', at: [-2.9858, 58.9305], heading: 108, burning: true, sinking: true },
+        { name: 'U-47', kind: 'submarine', side: 'axis', at: [-2.98745, 58.9279], heading: 14, moving: true },
+      ],
+      torpedoes: [{ from: [-2.98725, 58.9283], to: [-2.98655, 58.9305] }, { from: [-2.98718, 58.9283], to: [-2.9859, 58.93038] }, { from: [-2.98711, 58.9283], to: [-2.98525, 58.93026] }],
+    },
+    note: 'Ships are true to size. U-47 fired from further away, and at night.',
+    also: [
+      ['17 September', 'U-29 had already sunk the aircraft carrier HMS Courageous off Ireland, with the loss of 519 lives.'],
+      ['17 October', 'French troops finish withdrawing from a small advance into the Saar, on the German border. Little happens on that front until spring. People call it the “Phoney War”.'],
+    ],
+    photos: [PHOTO.royalOak, PHOTO.survivors, PHOTO.courageous],
+    sources: [wiki('HMS_Royal_Oak_(08)'), wiki('HMS_Courageous_(50)'), wiki('Saar_Offensive')],
+  },
+  {
+    id: 'winter', state: '1939-11-30', date: '30 November 1939', title: 'The Soviet Union invades Finland',
+    body: ['Finland has refused Soviet demands for land near Leningrad. The Red Army attacks along the whole border without declaring war, and bombs Helsinki.',
+      'About 450,000 Soviet troops take part. On the Karelian Isthmus they outnumber the Finns by roughly two to one. The Finns hold them there through December. The Winter War will last until March 1940.'],
+    camera: { center: [30.4, 63.6], zoom: 4.7, pitch: 42, bearing: 0 }, castle: 'burned',
+    // Isthmus totals and the Soviet total are from the source below. The split of the rest is estimated from division counts.
+    armies: [
+      a('s7', 'Soviet 7th Army', 'soviet', 31.0, 59.75, 250_000, 310), a('s8', 'Soviet 8th Army', 'soviet', 33.6, 62.2, 110_000, 270),
+      a('s9', 'Soviet 9th Army', 'soviet', 32.6, 65.2, 50_000, 270), a('s14', 'Soviet 14th Army', 'soviet', 34.0, 68.3, 40_000, 300),
+      a('fI', 'Finnish Army of the Isthmus', 'finland', 26.7, 61.7, 130_000, 130), a('f4', 'Finnish IV Corps', 'finland', 30.1, 62.5, 40_000, 90),
+      a('fN', 'North Finland Group', 'finland', 27.6, 65.3, 20_000, 90),
+    ],
+    attacks: [
+      go('soviet', [30.3, 60.12], [29.6, 60.35], [28.9, 60.6]), go('soviet', [33.0, 61.6], [32.1, 61.6], [31.1, 61.75]),
+      go('soviet', [31.3, 64.95], [30.2, 64.95], [28.9, 64.9]), go('soviet', [31.2, 66.7], [30.0, 66.8], [28.7, 66.75]),
+      go('soviet', [33.0, 69.25], [32.0, 69.4], [30.8, 69.3]),
+    ],
+    also: [
+      ['14 December', 'The League of Nations expels the Soviet Union for the attack.'],
+    ],
+    photos: [PHOTO.evacuation, PHOTO.gunners],
+    sources: [wiki('Winter_War')],
+  },
+  {
+    id: 'plate', state: '1939-12-13', date: '13 December 1939', title: 'The Battle of the River Plate',
+    body: ['The German warship Admiral Graf Spee has been sinking merchant ships across the southern oceans. Off Uruguay, three smaller cruisers find it: Exeter, Ajax and Achilles, which serves with the New Zealand Division.',
+      'Exeter is badly damaged, but a shell also wrecks Graf Spee’s fuel system. It makes for neutral Montevideo, with Ajax and Achilles following. In all, 108 sailors are killed.',
+      'Captain Langsdorff comes to believe, wrongly, that a far stronger British force is waiting. On 17 December he has his ship blown up outside the harbour.'],
+    camera: { center: [-52.6, -35.7], zoom: 5.95, pitch: 42, bearing: 0, phoneZoom: 4.45 }, armies: [], castle: 'burned',
+    fleet: {
+      anchor: [-52, -35],
+      ships: [
+        { name: 'Admiral Graf Spee', kind: 'grafSpee', side: 'axis', at: [-50.9, -34.9], heading: 285, px: 105, moving: true, firing: 190 },
+        { name: 'HMS Exeter', kind: 'exeter', side: 'allied', at: [-51.9, -36.9], heading: 320, px: 98, moving: true, burning: true, firing: 10 },
+        { name: 'HMS Ajax', kind: 'leander', side: 'allied', at: [-49.3, -34.1], heading: 290, px: 94, moving: true, firing: 245 },
+        { name: 'HMS Achilles', kind: 'leander', side: 'allied', at: [-49.0, -35.6], heading: 290, px: 94, moving: true, firing: 285 },
+        { name: 'Graf Spee scuttled, 17 December', kind: 'grafSpee', side: 'axis', at: [-56.4, -35.35], heading: 250, px: 105, burning: true, sinking: true },
+      ],
+    },
+    attacks: [{ side: 'axis', sea: true, path: [[-52.1, -35.0], [-53.6, -35.4], [-55.2, -35.45]] }],
+    region: 'plate', note: 'Ships are hugely enlarged, and their positions simplified.',
+    also: [
+      ['4 November', 'The United States lets Britain and France buy American weapons, if they pay in cash and carry them in their own ships. That makes control of the Atlantic matter even more.'],
+    ],
+    photos: [PHOTO.spee, PHOTO.achilles, PHOTO.exeter],
+    sources: [wiki('Battle_of_the_River_Plate'), wiki('German_cruiser_Admiral_Graf_Spee'), wiki('Neutrality_Acts_of_the_1930s')],
   },
 ]
