@@ -122,6 +122,28 @@ ALBANIA_TAKEN = {"1940-12-09": [(20.649, 40.896), (20.612, 40.859), (20.563, 40.
 # Sofafi. The area between them was thinly held. Used from 16 September to 9 December.
 EGYPT_TAKEN = [(24.8, 31.9), (26.23, 31.7), (26.2, 31.47), (26.0, 31.42), (25.93, 31.34), (25.72, 31.23), (25.52, 31.15), (25.35, 31.2), (25.12, 31.3), (24.8, 31.3)]
 
+# ---------------------------------------------------------------- January to May 1941
+# Albania: the December line, moved on to the coast north of Himarë (taken 22 December) and the Klisura pass (10 January).
+# It hardly changed again before the German attack.
+_ALB41 = [(20.649, 40.93), (20.612, 40.87), (20.563, 40.823), (20.504, 40.809), (20.435, 40.794), (20.376, 40.762), (20.343, 40.722), (20.325, 40.647),
+    (20.291, 40.597), (20.248, 40.566), (20.223, 40.516), (20.2, 40.43), (20.15, 40.36), (20.08, 40.27), (19.98, 40.22), (19.86, 40.19), (19.72, 40.18), (19.55, 40.17),
+    (19.4, 40.0), (19.9, 39.3), (21.5, 39.3), (21.5, 41.0)]
+ALBANIA_TAKEN |= {"1941-01-22": _ALB41, "1941-04-06": _ALB41}
+# Libya: British-held ground, joined up from the dates towns changed hands. In January the leading troops were short of Derna and
+# Mechili; in April and May only the ring around Tobruk held out, about 13 km deep. On 6 April Rommel was past Msus, near Mechili and Derna.
+_TOBRUK = [(23.75, 32.2), (23.74, 32.09), (23.78, 32.0), (23.88, 31.95), (24.0, 31.94), (24.1, 31.98), (24.16, 32.05), (24.17, 32.2)]
+LIBYA_TAKEN = {"1941-01-22": [(23.0, 32.9), (22.98, 32.35), (22.9, 31.9), (23.2, 31.4), (23.9, 31.0), (24.6, 30.3), (25.3, 30.1), (25.3, 32.4)],
+               "1941-04-06": [(22.75, 33.0), (22.72, 32.7), (22.4, 32.2), (22.3, 31.75), (22.6, 31.3), (23.4, 30.8), (24.3, 30.2), (25.3, 29.9), (25.3, 32.6)],
+               "1941-04-14": _TOBRUK, "1941-05-20": _TOBRUK, "1941-05-27": _TOBRUK}
+# 14 April: rough. The Germans had Zagreb (10th), Belgrade (12th), Skopje, Niš and Bitola; Bosnia, Montenegro and Dalmatia surrendered on the 17th.
+YUGOSLAVIA_HELD = {"1941-04-14": [(15.3, 43.9), (16.0, 44.3), (16.9, 44.6), (17.7, 44.75), (18.5, 44.65), (19.2, 44.4), (19.8, 43.95), (20.15, 43.5), (20.2, 43.0), (20.0, 42.6), (19.5, 41.8), (18, 42), (15, 43.4)]}
+# Greece: from the Albanian front to Mount Olympus on 14 April; Crete, on 20 May; Crete east of Canea and Suda Bay on 27 May.
+_CRETE = [(23.0, 34.6), (26.6, 34.6), (26.6, 35.75), (23.0, 35.75)]
+GREECE_HELD = {"1941-04-14": [[(18.5, 34), (30, 34), (30, 36.6), (27.8, 37.4), (26.8, 38.7), (25.4, 38.9), (24.3, 39.6), (22.75, 40.05), (22.35, 40.05), (21.95, 40.2), (21.55, 40.42), (21.2, 40.62), (20.9, 40.75), (18.5, 40.75)]],
+               "1941-05-20": [_CRETE], "1941-05-27": [[(24.17, 35.75), (24.15, 35.42), (23.98, 35.36), (23.9, 35.1), (23.9, 34.6), (26.6, 34.6), (26.6, 35.75)]]}
+# The Greeks began leaving Albania on 12-13 April; on the 14th they still held part of what they had taken.
+ALBANIA_TAKEN["1941-04-14"] = [(20.62, 40.62), (20.45, 40.5), (20.33, 40.42), (20.2, 40.3), (20.05, 40.2), (19.86, 40.12), (19.6, 40.05), (19.9, 39.3), (21.5, 39.3), (21.5, 40.62)]
+
 # ---------------------------------------------------------------- China
 # Rough outline of the Japanese-held part of China, joined up from cities whose capture dates are well recorded:
 # Baotou, Taiyuan, Fenglingdu, Kaifeng, Hefei, Xinyang, Zhongxiang, Yueyang, Nanchang, Hangzhou, Guangzhou, Shantou, Xiamen, Hainan;

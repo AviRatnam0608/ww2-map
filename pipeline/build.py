@@ -10,9 +10,10 @@ OUT = geo.ROOT.parent / "public" / "data"
 STEPS = ["1939-09-01", "1939-09-03", "1939-09-09", "1939-09-16", "1939-09-17", "1939-09-28", "1939-10-06",
          "1939-10-14", "1939-11-30", "1939-12-13",
          "1940-02-11", "1940-02-16", "1940-03-13", "1940-04-09", "1940-05-10", "1940-05-21", "1940-05-26", "1940-06-14", "1940-06-25",
-         "1940-07-10", "1940-08-13", "1940-09-07", "1940-09-27", "1940-10-28", "1940-11-03", "1940-11-11", "1940-11-14", "1940-12-09"]
-# The story looks only at Asia on this date, so Europe keeps the picture of a week before.
-EUROPE_AS_ON = {"1939-09-16": "1939-09-09"}
+         "1940-07-10", "1940-08-13", "1940-09-07", "1940-09-27", "1940-10-28", "1940-11-03", "1940-11-11", "1940-11-14", "1940-11-16", "1940-12-09",
+         "1941-01-22", "1941-04-06", "1941-04-14", "1941-05-20", "1941-05-27"]
+# The story looks elsewhere on these dates (Asia, the Warsaw Ghetto), so Europe keeps an earlier picture.
+EUROPE_AS_ON = {"1939-09-16": "1939-09-09", "1940-11-16": "1940-11-14"}
 MONTH = {"1939-09-28": "1939-09", "1939-10-06": "1939-10"}
 OVERLAPS = {2839234, 2694422, 2694430}  # border lines and a mis-dated duplicate
 
@@ -27,6 +28,7 @@ WEST = {"United Kingdom", "French Republic", "French protectorate in Morocco", "
 LOW = {"Belgium", "Kingdom of the Netherlands", "Luxembourg"}
 VICHY = {"French protectorate in Morocco", "French protectorate of Tunisia", "Lebanese Republic", "Syrian Republic", "French State"}
 BALTIC = {"Estonia", "Latvia", "Lithuania"}
+YUGOSLAVIA = {"Kingdom of Yugoslavia", "Independent State of Croatia", "Territory of the Military Commander in Serbia"}
 
 
 def side(name, d):
@@ -40,6 +42,10 @@ def side(name, d):
     if d >= "1940-06-17" and name in BALTIC: return "soviet", "occupied"
     if name in AXIS_ALIGNED: return "axis", "home" if d >= "1940-06-10" else "aligned"
     if name in {"Guernsey", "Jersey"} and d >= "1940-07-10": return "axis", "occupied"
+    if name == "Kingdom of Hungary" and d >= "1941-04-11": return "axis", "home"  # joined the attack on Yugoslavia
+    if name == "Tsardom of Bulgaria" and d >= "1941-03-01": return "axis", "aligned"
+    if name in YUGOSLAVIA and d >= "1941-04-06": return ("allied", "home") if d < "1941-04-18" else ("axis", "occupied")
+    if name == "Hashemite Kingdom of Iraq" and "1941-05-02" <= d < "1941-05-31": return "axis", "aligned"  # Rashid Ali's government, at war with Britain
     if name == "Kingdom of Hungary" and d >= "1940-11-20" or name == "Kingdom of Romania" and d >= "1940-11-23": return "axis", "aligned"
     if name == "Greece" and d >= "1940-10-28": return "allied", "home"
     if name == "Kingdom of Egypt" and d >= "1940-06-10": return "allied", "aligned"  # officially neutral, but defended by British troops
@@ -90,9 +96,17 @@ def split_1940(cells, d):
             north, south = fronts.WEST_HELD[d]
             areas = [Polygon(p).buffer(0) for p in north if name != "Luxembourg"] + ([Polygon(south).buffer(0)] if name == "French Republic" else [])
             held = geo.polys(g.intersection(unary_union(areas))) if areas else Polygon()
+        elif name == "Kingdom of Yugoslavia" and d in fronts.YUGOSLAVIA_HELD:
+            held = geo.polys(g.intersection(Polygon(fronts.YUGOSLAVIA_HELD[d])))
+        elif name == "Greece" and d in fronts.GREECE_HELD:
+            held = geo.polys(g.intersection(unary_union([Polygon(p).buffer(0) for p in fronts.GREECE_HELD[d]])))
+        elif name == "Italian Libya" and d in fronts.LIBYA_TAKEN:
+            gone = geo.polys(g.intersection(Polygon(fronts.LIBYA_TAKEN[d]).buffer(0)))
+            out += [[geo.polys(g.difference(gone)), s, st, name], [gone, "allied", "occupied", name]]
+            continue
         elif name == "Greece" and d in fronts.GREECE_TAKEN:
             held = geo.polys(g.difference(Polygon(fronts.GREECE_TAKEN[d]).buffer(0)))
-        elif name == "Kingdom of Egypt" and d >= "1940-09-16":
+        elif name == "Kingdom of Egypt" and "1940-09-16" <= d <= "1940-12-09":
             gone = Polygon(fronts.EGYPT_TAKEN)
             out += [[geo.polys(g.difference(gone)), s, st, name], [geo.polys(g.intersection(gone)), "axis", "occupied", name]]
             continue
@@ -109,6 +123,12 @@ def state(d):
     land, P = geo.land(), polities(d)
     if d >= "1940-06-17":  # still drawn as occupied after the USSR annexed them in August, like eastern Poland
         baltic = polities("1940-06-14"); P |= {n: baltic[n] for n in BALTIC | {"Luxembourg"}}  # Luxembourg: OHM merges it into Germany too early
+    if d >= "1941-04-06":  # conquered land in the Balkans keeps its old outline, drawn as occupied, whoever annexed it
+        before = polities("1941-04-05")
+        P |= {n: before[n] for n in ("Kingdom of Yugoslavia", "Greece", "Tsardom of Bulgaria", "Italy", "German Reich", "Italian protectorate of Albania")}
+        for n in YUGOSLAVIA - {"Kingdom of Yugoslavia"}:  # Croatia and Serbia, once the country has been broken up
+            if d < "1941-04-22": P.pop(n, None)
+            else: P[n] = geo.polys(P[n].intersection(P["Kingdom of Yugoslavia"]))
     P.setdefault("Free City of Danzig", geo.assemble(2691478))  # annexed 1 Sep; OHM leaves a gap until 26 Oct
     if "Poland" not in P:  # after the partition: 1939 Poland, less what its neutral neighbours were given
         P["Poland"] = geo.polys(polities("1939-10-06")["Poland"].difference(unary_union([P["Lithuania"], P["Slovak Republic"]])))
@@ -170,12 +190,12 @@ def state(d):
     if d >= "1940-04-09":
         west = pick(lambda c: c[1] == "allied" and (c[2] != "aligned" or c[3] == "Kingdom of Egypt"))
         ln = lines(west.boundary.intersection(enemy_axis))
-        north, main_front, south = box(0, 57, 40, 72), box(-10, 36.5, 19, 57), box(19, 29, 36, 41.5)
+        north, main_front, south = box(0, 57, 40, 72), box(-10, 36.5, 19 if d < "1941" else 13, 57), box(19 if d < "1941" else 13, 29, 36, 41.5 if d < "1941" else 47)
         front.append(("axis", lines(ln.intersection(north)), "estimated"))
         if d >= "1940-05-10":  # on 10 May the attack is only just crossing the border
             front.append(("axis", lines(ln.intersection(main_front)), "documented" if d == "1940-05-10" else "estimated"))
         if d >= "1940-09-16":  # Egypt, and from 28 October Greece. On the first day the Greek front is the border itself
-            front.append(("axis", lines(ln.intersection(south)), "documented" if d == "1940-10-28" else "estimated"))
+            front.append(("axis", lines(ln.intersection(south)), "documented" if d in ("1940-10-28", "1941-04-06") else "estimated"))
     demarc = lines(pick(lambda c: c[1:] == ["axis", "occupied", "Poland"]).boundary.intersection(
         pick(lambda c: c[1:] == ["soviet", "occupied", "Poland"]).buffer(0.004)))
     if d >= "1940-06-25":

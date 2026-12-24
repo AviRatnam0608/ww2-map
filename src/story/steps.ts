@@ -1,8 +1,11 @@
+import { WALL_MARKERS } from './ghetto.ts'
 import type { Side } from '../sides'
 import type { PlaneKind } from '../three/planes'
 import type { ShipKind } from '../three/ships'
 
 export interface Army { id: string; name: string; side: Side; at: [number, number]; men: number; facing: number }
+/** A memorial on the map. */
+export interface Mark { at: [number, number]; name: string; text: string; photo?: Photo }
 export interface Photo { file: string; size: [number, number]; alt: string; caption: string; credit: string; /** file name on Wikimedia Commons */ page: string; /** part to keep when cropped, as a CSS object-position */ focus?: string }
 /** One line of advance: a smooth curve through the points, tail first. */
 export interface Thrust { side: Side; path: [number, number][]; /** starts at sea, on nobody's ground */ sea?: boolean; /** larger arrowhead, for maps of whole continents */ size?: number }
@@ -25,11 +28,12 @@ export interface Air {
   /** darkness from 0 to 1 */ night?: number
   /** [lon, lat, size in metres] */ fires?: [number, number, number][]
   /** searchlights: [lon, lat, length in metres] */ lights?: [number, number, number][]
+  /** parachutists; sizes in metres, period in seconds */ drop?: { side: Side; at: [number, number]; reach: number; high: number; n: number; size: number; period: number }
   flak?: { at: [number, number]; reach: number; low: number; high: number; n: number; size: number }
 }
 /** A landscape close up: woods, snow and troops on the real terrain. Sizes in metres. */
 export interface Wild {
-  at: [number, number]; trees: { n: number; reach: number; tall: number; /** none grow above this height */ line: number }
+  at: [number, number]; trees: { kind?: 'olive'; n: number; reach: number; tall: number; /** none grow above this height */ line: number }
   /** snow cover from 0 to 1 */ snow?: number; /** height of a soldier, much enlarged */ tall: number
   groups: { side: Side; at: [number, number]; n: number; wide: number; facing: number }[]
   /** troops on the march; every so many of them is a pack mule */ columns: { side: Side; path: [number, number][]; n: number; mules?: number }[]
@@ -48,6 +52,8 @@ export interface Step {
   beach?: Beach
   air?: Air
   wild?: Wild
+  /** dots on the map that open a short text and photo: used for memorials */
+  marks?: Mark[]
   /** related events worth a line but not a step of their own: [when, what] */
   also?: [string, string][]
   /** short caution shown over the map */
@@ -124,6 +130,17 @@ const PHOTO = {
   ruins: { file: 'coventry-cathedral', size: [800, 768], alt: 'A drawing of roofless church walls, a tower and heaps of rubble', caption: 'Inside the ruined cathedral, drawn by the war artist Randolph Schwabe.', credit: 'Randolph Schwabe, public domain', page: 'Coventry Cathedral, November 1940.jpg' },
   matilda: { file: 'matilda', size: [900, 815], alt: 'A heavy tank crosses flat, stony desert', caption: 'A British Matilda tank in the desert, 19 December 1940.', credit: 'Capt G. Keating, War Office, public domain', page: 'Matilda Compass.jpg' },
   captives: { file: 'compass-prisoners', size: [900, 681], alt: 'A column of prisoners stretches to the horizon', caption: 'Italian prisoners captured at Bardia in Libya, 6 January 1941.', credit: 'Capt G. Keating, War Office, public domain', page: 'Italian soldiers taken prisoner during Operation Compass.jpg' },
+  ghettoChildren: { file: 'ghetto-children', size: [900, 661], alt: 'Two children in ragged clothes sit against a wall in the sun, a third lying beside them', caption: 'Homeless children in the Warsaw Ghetto, 1941.', credit: 'Unknown photographer, public domain', page: 'Homeless children Warsaw Ghetto.jpg' },
+  ghettoWall: { file: 'ghetto-marker', size: [900, 332], alt: 'A strip of metal letters set into a pavement: Mur Getta, Ghetto Wall, 1940, 1943', caption: 'The line of the wall is marked in Warsaw’s pavements today.', credit: 'Samotny Wędrowiec, CC BY-SA 4.0', page: 'Mur getta warszawskiego.jpg' },
+  harbour: { file: 'tobruk-harbour', size: [850, 535], alt: 'A floating crane in a wide, calm harbour', caption: 'Tobruk harbour in 1941, in a hand-coloured picture.', credit: 'P. W. Kendall, Australian Army, public domain', page: 'Tobruk harbour in 1941.jpg' },
+  piraeus: { file: 'piraeus', size: [640, 461], alt: 'People clear a wide field of rubble between wrecked buildings', caption: 'Damage from the German bombing of Piraeus, the port of Athens, on 6 April.', credit: 'Unknown photographer, public domain', page: 'German bombing of Piraeus.jpg' },
+  march: { file: 'greece-march', size: [798, 513], alt: 'Tired soldiers with rifles walk along a dusty road below snowy mountains', caption: 'German infantry on the march in Greece, April 1941.', credit: 'Bauer, German Federal Archives, CC BY-SA 3.0 DE', page: 'Bundesarchiv Bild 101I-163-0319-03A, Griechenland, deutsche Infanterie auf dem Marsch.jpg' },
+  rats: { file: 'tobruk-line', size: [881, 900], alt: 'Soldiers in helmets lie behind a low wall of stones in the desert', caption: 'Australian troops in the front line at Tobruk, 13 August 1941.', credit: 'Lt N. Smith, War Office, public domain', page: 'AustraliansAtTobruk.jpg' },
+  indians: { file: 'tobruk-indians', size: [900, 665], alt: 'Five laughing soldiers in shirtsleeves', caption: 'Indian soldiers of the Tobruk garrison, October 1941.', credit: 'Unknown photographer, public domain', page: 'Smiling Indian Soldiers in Tobruk 1941.jpg' },
+  drop: { file: 'crete-drop', size: [798, 496], alt: 'Parachutes fill the sky above a field where two soldiers have landed', caption: 'German paratroopers land on Crete, May 1941.', credit: 'German Federal Archives, CC BY-SA 3.0 DE', page: 'Bundesarchiv Bild 141-0864, Kreta, Landung von Fallschirmjägern.jpg' },
+  maleme: { file: 'maleme', size: [762, 605], alt: 'An airfield by the sea, seen from above, scattered with dozens of aircraft', caption: 'Wrecked and landed transport planes crowd Maleme airfield.', credit: 'Unknown photographer, public domain', page: 'Maleme airfield after the Battle of Crete.jpg' },
+  hood: { file: 'hood', size: [701, 900], alt: 'A distant warship on a grey sea, seen past the guns of another ship', caption: 'The last photograph of HMS Hood, taken from HMS Prince of Wales on 24 May.', credit: 'Imperial War Museums, public domain', page: 'HOOD023.jpg' },
+  bismarckFire: { file: 'bismarck-fire', size: [900, 324], alt: 'Smoke and shell splashes on the horizon of a rough sea', caption: 'Bismarck burns on the horizon, 27 May.', credit: 'Lt J. H. Smith, Royal Navy, public domain', page: 'Battleship Bismarck burning and sinking 1941.jpg' },
 } satisfies Record<string, Photo>
 
 // German strengths on 1 September are Kennedy's (p. 77). He counts another 276,000 men held back
@@ -725,11 +742,22 @@ export const STEPS: Step[] = [
     note: 'Fires are illustrations. Most buildings shown are modern.',
     also: [
       ['5 November', 'Franklin Roosevelt wins a third term as US president.'],
-      ['15 November', 'In Warsaw the Germans seal off the ghetto. About 400,000 Jews are shut inside.'],
       ['20–24 November', 'Hungary, Romania and Slovakia join the Tripartite Pact.'],
     ],
     photos: [PHOTO.ruins],
-    sources: [wiki('Coventry_Blitz'), wiki('Warsaw_Ghetto'), wiki('Tripartite_Pact')],
+    sources: [wiki('Coventry_Blitz'), wiki('Tripartite_Pact')],
+  },
+  {
+    id: 'ghetto', state: '1940-11-16', date: '16 November 1940', title: 'The Warsaw Ghetto is sealed',
+    body: ['The German occupiers wall off part of Warsaw and shut the city’s Jews inside. From October 1941, leaving without permission is punished by death. At its fullest the ghetto holds as many as 460,000 people, in about three square kilometres.',
+      'Hunger is deliberate policy. In 1941 the official food ration for Jews here averages 184 calories a day. Families share single rooms, and children smuggle food through gaps in the wall. Tens of thousands die of starvation and disease.',
+      'The historian Emanuel Ringelblum and dozens of helpers secretly record it all and bury their papers, so that the world will know. In the summer of 1942 the Germans deport at least 254,000 people from here to be murdered in the gas chambers of Treblinka.'],
+    camera: { center: [20.9935, 52.2415], zoom: 13.7, pitch: 38, bearing: 0, phoneZoom: 12.7 }, armies: [], castle: 'burned',
+    marks: WALL_MARKERS,
+    air: { at: [20.9935, 52.2415], night: 0.55 },
+    note: 'Each dot is a plaque marking where the ghetto wall stood. Select one to see it. Buildings are modern.',
+    photos: [PHOTO.ghettoChildren, PHOTO.ghettoWall],
+    sources: [wiki('Warsaw_Ghetto'), wiki('Warsaw_Ghetto_boundary_markers'), wiki('Ringelblum_Archive')],
   },
   {
     id: 'compass', state: '1940-12-09', date: '9 December 1940', title: 'Britain strikes back in the desert',
@@ -749,5 +777,101 @@ export const STEPS: Step[] = [
     ],
     photos: [PHOTO.matilda, PHOTO.captives],
     sources: [wiki('Operation_Compass'), wiki('Greco-Italian_War'), wiki('Operation_Barbarossa')],
+  },
+  {
+    id: 'tobruk', state: '1941-01-22', date: '22 January 1941', title: 'Tobruk falls to the Allies',
+    body: ['The British advance from Egypt has swept on into Libya. Australian infantry and British tanks break into Tobruk, the best harbour for hundreds of kilometres. About 25,000 Italians surrender.',
+      'Two weeks later a small force races across the desert and cuts off the rest of the retreating army at Beda Fomm. In two months, more than 130,000 Italians have been captured.',
+      'Then the advance stops. Many of the best troops are sent to help Greece. On 12 February a German general lands in Tripoli to rescue the Italians: Erwin Rommel.'],
+    camera: { center: [23.3, 31.6], zoom: 6.9, pitch: 48, bearing: 0, phoneZoom: 5.9 }, castle: 'burned',
+    armies: [a('xiii', 'British and Australian troops', 'allied', 23.95, 31.35, 40_000, 290), a('it10', 'Italian 10th Army', 'axis', 21.9, 32.25, 50_000, 110)],
+    attacks: [go('allied', [25.0, 31.6], [24.65, 31.75], [24.2, 31.93]), go('allied', [23.5, 32.1], [23.05, 32.4], [22.72, 32.68]), go('allied', [23.3, 31.75], [22.8, 31.95], [22.35, 32.12])],
+    also: [
+      ['21–23 January', 'In Romania’s capital, Bucharest, the fascist Iron Guard rebels against the government and attacks the city’s Jews, killing 125 people.'],
+      ['1 March', 'Bulgaria joins the Axis, opening the way for German troops to reach Greece.'],
+      ['11 March', 'The United States passes the Lend-Lease Act. It can now supply arms to Britain without being paid first.'],
+    ],
+    photos: [PHOTO.harbour],
+    sources: [wiki('Operation_Compass'), wiki('Bucharest_pogrom'), wiki('Lend-Lease')],
+  },
+  {
+    id: 'balkans', state: '1941-04-06', date: '6 April 1941', title: 'Germany invades Yugoslavia and Greece',
+    body: ['In March, Yugoslavia’s government agreed to join the Axis. Two days later, officers overthrew it and crowds cheered in the streets. Furious, Hitler ordered the country destroyed.',
+      'The attack begins with the bombing of Belgrade, which kills thousands of civilians. German, Italian and Hungarian troops overrun Yugoslavia in eleven days.',
+      'In Greece, German tanks go around the border forts and get behind the army that had held off Italy. Athens falls on 27 April. About 50,000 British, Australian, New Zealand and other Commonwealth troops escape by sea, many of them to Crete.'],
+    camera: { center: [20.0, 42.2], zoom: 5.75, pitch: 45, bearing: 0, phoneZoom: 4.8 }, castle: 'burned',
+    armies: [
+      a('g12', 'German 12th Army', 'axis', 23.9, 42.2, 150_000, 230), a('g2', 'German 2nd Army', 'axis', 15.4, 47.1, 120_000, 150), a('i2', 'Italian 2nd Army', 'axis', 13.6, 45.95, 80_000, 110),
+      a('yug', 'Yugoslav Army', 'allied', 19.3, 43.9, 150_000, 40), a('grA', 'Greek army in Albania', 'allied', 20.45, 40.15, 100_000, 330), a('grM', 'Greek and Commonwealth troops', 'allied', 22.5, 39.6, 80_000, 20),
+    ],
+    attacks: [go('axis', [23.0, 42.1], [22.2, 42.1], [21.5, 42.0]), go('axis', [23.35, 41.65], [22.95, 41.2], [22.85, 40.75]), go('axis', [23.1, 42.95], [22.2, 43.2], [21.0, 44.2]),
+      go('axis', [22.0, 45.6], [21.3, 45.3], [20.6, 44.95]), go('axis', [16.2, 46.95], [16.6, 46.3], [17.9, 45.4])],
+    also: [
+      ['27 March', 'In East Africa, Indian and British troops win the battle of Keren in Eritrea. On 5 May Emperor Haile Selassie returns to Ethiopia’s capital, five years after Italy drove him out.'],
+      ['10 April', 'Croatia is declared independent under the fascist Ustaše. The new regime persecutes and murders Serbs, Jews and Roma.'],
+    ],
+    photos: [PHOTO.march, PHOTO.piraeus],
+    sources: [wiki('Invasion_of_Yugoslavia'), wiki('Battle_of_Greece'), wiki('Independent_State_of_Croatia')],
+  },
+  {
+    id: 'siege', state: '1941-04-14', date: '14 April 1941', title: 'Rommel strikes, but Tobruk holds',
+    body: ['Rommel was told to defend. Instead he attacks, and in about three weeks drives the thinned-out British back across Libya to the Egyptian border.',
+      'Only Tobruk holds out behind him, defended mostly by Australians. Today German tanks break through the outer defences. The infantry let them pass, stop the troops following behind, and the attack collapses.',
+      'The siege lasts almost eight months. Ships bring in supplies and fresh troops by night: British, Indian, Polish and Czechoslovak soldiers all serve here. The defenders proudly call themselves the Rats of Tobruk.'],
+    camera: { center: [23.6, 31.75], zoom: 7.3, pitch: 50, bearing: 0, phoneZoom: 6.3 }, castle: 'burned',
+    armies: [a('rats', 'Tobruk garrison', 'allied', 23.97, 32.05, 30_000, 200), a('dak', 'Afrika Korps and Italian divisions', 'axis', 23.3, 31.7, 40_000, 70), a('bor', 'British border force', 'allied', 25.6, 31.2, 10_000, 290)],
+    attacks: [go('axis', [21.6, 31.6], [22.4, 31.75], [23.1, 31.95]), go('axis', [23.72, 31.72], [23.82, 31.82], [23.9, 31.95]), go('axis', [24.15, 31.72], [24.6, 31.68], [25.05, 31.58])],
+    note: 'The front line is an estimate.',
+    photos: [PHOTO.rats, PHOTO.indians],
+    sources: [wiki('Siege_of_Tobruk'), wiki('Operation_Sonnenblume')],
+  },
+  {
+    id: 'crete', state: '1941-05-20', date: '20 May 1941', title: 'Crete: invasion from the sky',
+    body: ['Thousands of German paratroopers drop onto Crete, in history’s first invasion carried out mainly from the air. Codebreaking has told the British they are coming. New Zealanders, Greeks and armed villagers shoot many of them before they reach the ground.',
+      'By nightfall the attack is close to failure. But in the confusion the defenders pull back from Maleme airfield, and the next day transport planes begin landing reinforcements there.',
+      'After twelve days the island falls. More than half the Allied force gets away by sea. Germany’s losses are so heavy that Hitler avoids another airborne attack on this scale. The occupiers take revenge on villagers who resisted, burning Kandanos and killing about 180 people there.'],
+    camera: { center: [23.832, 35.522], zoom: 13.6, pitch: 68, bearing: 205, phoneZoom: 12.9 }, armies: [], castle: 'burned',
+    air: {
+      at: [23.832, 35.522],
+      flights: [
+        { kind: 'junkers', side: 'axis', count: 5, scale: 15, period: 48, gap: 1.7, path: [[23.8034, 35.5358, 1150], [23.8243, 35.5299, 1100], [23.8443, 35.5223, 1100], [23.8634, 35.513, 1150]] },
+        { kind: 'junkers', side: 'axis', count: 3, scale: 15, period: 52, phase: 0.5, gap: 1.7, path: [[23.7938, 35.5276, 1350], [23.8177, 35.5205, 1300], [23.8397, 35.5121, 1300], [23.8618, 35.5018, 1350]] },
+        { kind: 'junkers', side: 'axis', count: 1, scale: 15, period: 44, phase: 0.25, burning: true, path: [[23.8151, 35.5413, 950], [23.8291, 35.536, 850], [23.844, 35.5323, 500], [23.8559, 35.5318, -40]] },
+      ],
+      drop: { side: 'axis', at: [23.8313, 35.5208], reach: 1350, high: 1000, n: 85, size: 125, period: 26 },
+    },
+    wild: {
+      at: [23.832, 35.522], tall: 80, trees: { kind: 'olive', n: 1500, reach: 3300, tall: 70, line: 450 },
+      groups: [{ side: 'allied', at: [23.8288, 35.5133], n: 28, wide: 10, facing: 25 }, { side: 'allied', at: [23.8443, 35.5148], n: 22, wide: 8, facing: 300 }],
+      columns: [],
+    },
+    note: 'Planes, parachutes, soldiers and trees are much enlarged. Positions are simplified.',
+    also: [
+      ['10 May', 'Hitler’s deputy, Rudolf Hess, flies to Scotland alone, hoping to arrange peace. He is locked up. That night London suffers one of the last great raids of the Blitz.'],
+      ['2–31 May', 'Britain defeats a pro-German government in Iraq. In the power vacuum, a mob attacks Baghdad’s Jews on 1–2 June, killing more than 180 people.'],
+    ],
+    photos: [PHOTO.drop, PHOTO.maleme],
+    sources: [wiki('Battle_of_Crete'), wiki('Anglo-Iraqi_War'), wiki('Farhud')],
+  },
+  {
+    id: 'bismarck', state: '1941-05-27', date: '27 May 1941', title: 'The sinking of the Bismarck',
+    body: ['The huge German battleship Bismarck has broken out into the Atlantic to hunt convoys. On 24 May it sinks HMS Hood, the pride of the Royal Navy, in minutes. Of more than 1,400 men aboard, three survive.',
+      'Dozens of British ships join the chase. On the evening of 26 May, Swordfish biplanes from HMS Ark Royal hit Bismarck with torpedoes and jam its rudders. It can only steam in circles.',
+      'In the morning the battleships Rodney and King George V close in. After about 100 minutes Bismarck goes down, wrecked by shells and torpedoes and scuttled by its own crew. Only 114 of more than 2,200 men are saved.'],
+    camera: { center: [-16.2, 48.167], zoom: 14.9, pitch: 66, bearing: 40, phoneZoom: 13.75 }, armies: [], castle: 'burned',
+    fleet: {
+      anchor: [-16.2, 48.167],
+      ships: [
+        { name: 'Bismarck', kind: 'bismarck', side: 'axis', at: [-16.1996, 48.1686], heading: 330, burning: true, sinking: true },
+        { name: 'HMS Rodney', kind: 'rodney', side: 'allied', at: [-16.2027, 48.1646], heading: 350, moving: true, firing: 355 },
+        { name: 'HMS King George V', kind: 'kingGeorge', side: 'allied', at: [-16.1931, 48.1652], heading: 335, moving: true, firing: 300 },
+        { name: 'HMS Dorsetshire', kind: 'county', side: 'allied', at: [-16.1965, 48.1756], heading: 150, moving: true, firing: 190 },
+        { name: 'HMS Norfolk', kind: 'county', side: 'allied', at: [-16.1866, 48.1718], heading: 200, moving: true, firing: 240 },
+      ],
+      torpedoes: [{ from: [-16.1969, 48.1749], to: [-16.1995, 48.1689] }],
+    },
+    note: 'Ships are true to size, but were kilometres apart.',
+    photos: [PHOTO.bismarckFire, PHOTO.hood],
+    sources: [wiki('Last_battle_of_Bismarck'), wiki('Battle_of_the_Denmark_Strait')],
   },
 ]

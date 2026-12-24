@@ -23,7 +23,7 @@ for (const s of STEPS) for (const a of s.armies) test(`${s.state} ${a.name} stan
 })
 
 test('every photo exists and has a caption, credit and source page', () => {
-  for (const s of STEPS) for (const p of s.photos ?? []) {
+  for (const s of STEPS) for (const p of [...(s.photos ?? []), ...(s.marks ?? []).flatMap((m) => m.photo ?? [])]) {
     assert.ok(existsSync(new URL(`../public/photos/${p.file}.jpg`, import.meta.url)), p.file)
     assert.ok(p.alt && p.caption && p.credit && p.page, p.file)
   }

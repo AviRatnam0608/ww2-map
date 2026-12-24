@@ -109,6 +109,26 @@ for n, lo, la, v in [
     *[(n, lo, la, _al + (X,)) for n, lo, la in [("Vlorë", 19.49, 40.47), ("Berat", 19.95, 40.705), ("Himarë", 19.745, 40.11), ("Elbasan", 20.08, 41.11), ("Këlcyrë", 20.19, 40.313)]],
 ]:
     WANT[n] = (lo, la, dict(zip(AUTUMN, v)))
+# January to May 1941. Towns not listed keep their December holder.
+SPRING = ["1941-01-22", "1941-04-06", "1941-04-14", "1941-05-20", "1941-05-27"]
+_yu, _bg, _gr = (N, A, XO, XO, XO), (N, XA, XA, XA, XA), (A, A, XO, XO, XO)
+NEW = {"Budapest": (XA, XA, X, X, X), "Košice": (XA, XA, X, X, X), "Cluj": (XA, XA, X, X, X), "Oradea": (XA, XA, X, X, X), "Belgrade": _yu, "Zagreb": _yu, "Sofia": _bg,
+       "Athens": (A, A, A, XO, XO), "Ioannina": (A, A, A, XO, XO), "Metsovo": (A, A, A, XO, XO), "Corfu": (A, A, A, XO, XO), "Kalpaki": (A, A, A, XO, XO), "Konitsa": (A, A, A, XO, XO), "Samarina": (A, A, A, XO, XO),
+       "Vovousa": (A, A, A, XO, XO), "Igoumenitsa": (A, A, A, XO, XO), "Kastoria": (A, A, None, XO, XO), "Florina": _gr, "Salonika": _gr, "Heraklion": (A,) * 5,
+       "Korçë": (AO, AO, None, X, X), "Gjirokastër": (AO, AO, AO, X, X), "Sarandë": (AO, AO, AO, X, X), "Përmet": (AO, AO, None, X, X), "Ersekë": (AO, AO, None, X, X), "Këlcyrë": (AO, AO, None, X, X), "Himarë": (AO, AO, None, X, X),
+       "Sidi Barrani": (AA,) * 5, "Sollum": (AA, AA, None, None, None), "Nibeiwa": (AA,) * 5, "Bardia": (AO, AO, X, X, X), "Tobruk": (AO,) * 5}
+for n, (lo, la, w) in WANT.items():
+    w |= dict(zip(SPRING, NEW.get(n, (w["1940-12-09"],) * 5)))
+for n, lo, la, v in [
+    ("Ljubljana", 14.51, 46.06, _yu), ("Skopje", 21.43, 42.0, _yu), ("Niš", 21.9, 43.32, _yu), ("Novi Sad", 19.84, 45.25, _yu), ("Bitola", 21.33, 41.03, _yu), ("Maribor", 15.65, 46.56, _yu),
+    *[(n, lo, la, (N, A, A, XO, XO)) for n, lo, la in [("Sarajevo", 18.41, 43.86), ("Podgorica", 19.26, 42.44), ("Split", 16.44, 43.52), ("Mostar", 17.81, 43.34)]],
+    ("Plovdiv", 24.75, 42.15, _bg), ("Varna", 27.91, 43.21, _bg), ("Istanbul", 28.95, 41.02, (N,) * 5), ("Kavala", 24.41, 40.94, _gr), ("Larissa", 22.42, 39.64, (A, A, A, XO, XO)), ("Patras", 21.73, 38.25, (A, A, A, XO, XO)),
+    ("Lamia", 22.43, 38.9, (A, A, A, XO, XO)), ("Kalamata", 22.11, 37.04, (A, A, A, XO, XO)), ("Maleme", 23.83, 35.52, (A, A, A, None, XO)), ("Canea", 24.02, 35.51, (A, A, A, A, XO)), ("Rethymno", 24.47, 35.36, (A,) * 5),
+    ("Sfakia", 24.14, 35.2, (A,) * 5), ("Sitia", 26.1, 35.2, (A,) * 5), ("Tepelenë", 20.02, 40.3, (X, X, X, X, X)),
+    ("Benghazi", 20.07, 32.12, (X,) * 5), ("Derna", 22.64, 32.76, (X, None, X, X, X)), ("El Agheila", 19.2, 30.26, (X,) * 5), ("Tripoli", 13.18, 32.89, (X,) * 5), ("Gazala", 23.36, 32.14, (AO, AO, X, X, X)),
+    ("Baghdad", 44.37, 33.31, (N, N, N, XA, XA)), ("Beirut", 35.5, 33.89, (N,) * 5), ("Nicosia", 33.36, 35.17, (A,) * 5),
+]:
+    WANT[n] = (lo, la, dict(zip(SPRING, v)))
 # Asia on 16 September 1939 and 27 September 1940, from the dates each city was taken
 for w, names in {
     (XO, XO): [("Beiping", 116.4, 39.9), ("Tientsin", 117.2, 39.13), ("Taiyuan", 112.55, 37.87), ("Baotou", 109.84, 40.65), ("Kalgan", 114.88, 40.82), ("Linfen", 111.52, 36.08), ("Tsinan", 117.0, 36.65), ("Tsingtao", 120.35, 36.1),

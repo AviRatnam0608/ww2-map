@@ -28,17 +28,27 @@ article p { margin: 0 0 12px; }
 figcaption { margin-top: 5px; font-size: 13px; line-height: 1.35; color: var(--soft); }
 .viewer { max-width: min(94vw, 960px); max-height: 94vh; padding: 14px; border: 0; border-radius: 6px; background: var(--paper); color: var(--ink); }
 .viewer::backdrop { background: rgb(43 40 34 / .75); }
+.viewer h2 { margin: 2px 0 6px; } .viewer > p { max-width: 560px; margin: 0 0 12px; }
+.mark { width: 30px; height: 30px; padding: 0; border: 0; background: none; }
+.mark::before { content: ''; display: block; width: 14px; height: 14px; margin: auto; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--paper); transition: scale .15s; }
+.mark:hover::before, .mark:focus-visible::before { scale: 1.45; }
 .viewer img { display: block; max-width: 100%; max-height: 76vh; width: auto; height: auto; margin: auto; }
+.viewer p ~ figure img { max-height: 62vh; }
 .viewer figcaption { font-size: 15px; margin: 10px 0; }
 .viewer button { padding: 8px 18px; border: 0; border-radius: 6px; background: var(--ink); color: var(--paper); }
 
 button { font: 600 17px var(--head); color: var(--ink); cursor: pointer; }
 #resume { position: fixed; top: 16px; left: calc(50% + 210px); transform: translateX(-50%); padding: 10px 20px; border: 0; border-radius: 6px; background: var(--ink); color: var(--paper); font-size: 19px; box-shadow: 0 4px 14px rgb(43 40 34 / .3); }
 #timeline { position: fixed; left: 444px; right: 10px; bottom: 10px; height: 84px; display: flex; align-items: center; gap: 18px; padding-left: 20px; background: var(--paper); border-radius: 6px; box-shadow: 0 4px 14px rgb(43 40 34 / .2); }
-.years { display: grid; gap: 4px; }
-.years button { padding: 3px 10px; border: 0; border-radius: 6px; background: none; color: var(--soft); font: 700 22px/1.2 var(--head); }
-.years button:hover { background: #e9e1cf; }
-.years button[aria-current] { background: var(--ink); color: var(--paper); }
+/* The year wheel: each year is 28px tall (ROW in panels.ts) and the chosen one rests in the dark band. */
+.years { flex: none; position: relative; width: 66px; height: 84px; }
+.years::before { content: ''; position: absolute; inset: 28px 0; border-radius: 6px; background: var(--ink); }
+.wheel { position: relative; height: 100%; padding: 28px 0; overflow-y: scroll; overscroll-behavior: contain; touch-action: pan-y; scroll-snap-type: y mandatory; scrollbar-width: none; border-radius: 6px; cursor: grab; user-select: none; -webkit-user-select: none; }
+.wheel::-webkit-scrollbar { display: none; }
+.wheel.drag { scroll-snap-type: none; cursor: grabbing; }
+.wheel button { display: block; width: 100%; height: 28px; padding: 0; border: 0; background: none; color: var(--soft); font: 700 20px/28px var(--head); scroll-snap-align: center; cursor: inherit; }
+.wheel button.on { color: var(--paper); }
+.wheel button:not(.on):hover { color: var(--ink); }
 .scroller { flex: 1; min-width: 0; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-behavior: smooth; }
 .scroller::-webkit-scrollbar { display: none; }
 .track { position: relative; height: 100%; min-width: 820px; }
@@ -75,7 +85,7 @@ button { font: 600 17px var(--head); color: var(--ink); cursor: pointer; }
   .photos { order: 5; margin: 4px 0 14px; } .step h3, .step dl { order: 5; } .sources { order: 6; }
   h1 { font-size: 34px; margin-bottom: 10px; padding-bottom: 10px; } h2 { font-size: 27px; }
   #timeline { left: 0; right: 0; bottom: 0; height: 84px; gap: 12px; padding-left: 14px; border-radius: 0; border-top: 1px solid var(--line); box-shadow: none; }
-  .years button { font-size: 18px; padding: 4px 8px; }
+  .years { width: 60px; }
   #resume { top: auto; bottom: calc(40dvh + 98px); left: 50%; }
   #note { top: 10px; left: 10px; max-width: 200px; }
   #legend { left: 10px; right: auto; bottom: calc(40dvh + 96px); }

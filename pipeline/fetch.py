@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 CACHE = pathlib.Path(__file__).parent / "cache"
 UA = {"User-Agent": "ww2-atlas-pipeline/2.0"}
 OVERPASS = "https://overpass-api.openhistoricalmap.org/api/interpreter"
-FIRST, LAST = "1938-03-01", "1940-12-31"
+FIRST, LAST = "1938-03-01", "1941-12-31"
 
 
 def get(url, data=None, timeout=120, tries=3):

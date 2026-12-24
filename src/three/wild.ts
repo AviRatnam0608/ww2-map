@@ -21,6 +21,11 @@ function fir(snow: boolean) {
   }
   return mergeGeometries(parts)!
 }
+/** An olive tree, 1 unit tall. */
+function olive() {
+  const blob = (r: number, x: number, y: number, z: number, c: string) => colour(new THREE.IcosahedronGeometry(r, 0).scale(1, 0.8, 1).translate(x, y, z), c)
+  return mergeGeometries([colour(new THREE.CylinderGeometry(0.05, 0.09, 0.45, 5).translate(0, 0.22, 0), '#75614a'), blob(0.36, 0, 0.66, 0, '#7f8f63'), blob(0.26, 0.24, 0.56, 0.08, '#74855a'), blob(0.25, -0.2, 0.58, -0.14, '#8a9a6d')])!
+}
 /** A pack mule, 1 unit from ground to pack, facing +z. */
 function mule() {
   const b = (w: number, h: number, d: number, x: number, y: number, z: number, c: string) => colour(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c)
@@ -55,7 +60,7 @@ export class WildScene {
       if (open.some((p, k) => Math.hypot(p.x - x, p.z - z) < (k < paths.length * 161 ? w.tall * 0.9 : w.tall * 5))) continue
       this.spots.push({ x, z, ll: ll(x, z), s: tall * (0.65 + rnd(i + 900) * 0.6), a: rnd(i + 77) * 6 })
     }
-    this.trees = inst(fir(!!w.snow), this.spots.length)
+    this.trees = inst(w.trees.kind === 'olive' ? olive() : fir(!!w.snow), this.spots.length)
     const figure = soldier()
     this.men = w.groups.map((g) => {
       const [cx, cz] = xz(g.at), f = (g.facing * Math.PI) / 180, spots = Array.from({ length: g.n }, (_, i) => {
@@ -83,7 +88,7 @@ export class WildScene {
     const put = (mesh: THREE.InstancedMesh, n: number, x: number, y: number, z: number, s: number, bearing: number) => mesh.setMatrixAt(n, m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, Math.PI - bearing), new THREE.Vector3(s, s, s)))
     if (t > this.next) { // ground heights are read again now and then, as sharper terrain arrives
       this.next = t + 1.5
-      this.spots.forEach((s, i) => { const y = height(s.ll); put(this.trees, i, s.x, y - 2, s.z, y > this.w.trees.line ? 0.001 : s.s, s.a) })
+      this.spots.forEach((s, i) => { const y = height(s.ll); put(this.trees, i, s.x, y - 2, s.z, y > this.w.trees.line || (this.w.trees.kind === 'olive' && y < 6) ? 0.001 : s.s, s.a) })
       this.trees.instanceMatrix.needsUpdate = true
       for (const g of this.men) { g.spots.forEach((s, i) => { s.y = height(s.ll); put(g.mesh, i, s.x, s.y, s.z, tall, (g.facing * Math.PI) / 180) }); g.mesh.instanceMatrix.needsUpdate = true }
       for (const l of this.lines) for (const p of l.path) p.y = height(p.ll)

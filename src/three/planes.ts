@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 /** Real length in metres. Models are 1 unit long, nose towards +z, wings along x. */
-export const PLANE = { spitfire: 9.1, messerschmitt: 8.6, heinkel: 16.4, swordfish: 10.9 } as const
+export const PLANE = { spitfire: 9.1, messerschmitt: 8.6, heinkel: 16.4, swordfish: 10.9, junkers: 18.9 } as const
 export type PlaneKind = keyof typeof PLANE
 
 const paint = (g: THREE.BufferGeometry, shade: number) => {
@@ -42,6 +42,12 @@ export function plane(kind: PlaneKind) {
     add(wing([[0, 0.24, -0.06], [0.14, 0.24, -0.09], [0.4, 0.15, -0.04], [0.6, 0.075, 0.0], [0.69, 0.03, 0.02]], 0.022, -0.02, 0.09), 0.88)
     add(wing([[0, -0.36, -0.49], [0.13, -0.375, -0.485], [0.235, -0.42, -0.46]], 0.012, 0.03), 0.88); add(fin(-0.37, -0.52, 0.17), 0.8)
     for (const s of [-1, 1]) add(body([[0.36, 0.01], [0.33, 0.034], [0.1, 0.036], [-0.1, 0.012]]).translate(s * 0.165, 0, 0), 0.72)
+  } else if (kind === 'junkers') { // Ju 52 transport: three engines, square body, fixed wheels
+    add(new THREE.BoxGeometry(0.1, 0.13, 0.62).translate(0, 0, 0.08), 1); add(new THREE.CylinderGeometry(0.02, 0.068, 0.34, 4).rotateY(Math.PI / 4).rotateX(-Math.PI / 2).scale(1, 1.2, 1).translate(0, 0.01, -0.36), 0.95)
+    add(body([[0.5, 0.02], [0.47, 0.05], [0.38, 0.055]]).translate(0, 0, 0), 0.7)
+    add(wing([[0, 0.24, -0.06], [0.4, 0.14, -0.05], [0.78, 0.05, -0.05]], 0.025, -0.05, 0.07), 0.88); add(wing([[0, -0.36, -0.5], [0.24, -0.38, -0.48]], 0.012, 0.05), 0.88); add(fin(-0.34, -0.52, 0.17), 0.8)
+    for (const s of [-1, 1]) { add(body([[0.36, 0.012], [0.33, 0.04], [0.1, 0.035], [0, 0.01]]).translate(s * 0.23, -0.035, 0), 0.72); add(new THREE.CylinderGeometry(0.035, 0.035, 0.022, 10).rotateZ(Math.PI / 2).translate(s * 0.11, -0.16, 0.16), 0.35); add(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 4).translate(s * 0.1, -0.1, 0.16), 0.5) }
+    for (let k = -2; k <= 3; k++) add(new THREE.BoxGeometry(0.104, 0.03, 0.035).translate(0, 0.025, k * 0.08), 0.45)
   } else { // Swordfish: an open biplane with fixed wheels and a torpedo slung below
     add(body([[0.5, 0.045], [0.36, 0.06], [0.1, 0.055], [-0.5, 0.014]], 1.2), 1)
     for (const y of [0.17, -0.05]) add(wing([[0, 0.29, 0.12], [0.58, 0.27, 0.1], [0.63, 0.23, 0.12]], 0.012, y, 0.03), y > 0 ? 0.95 : 0.85)

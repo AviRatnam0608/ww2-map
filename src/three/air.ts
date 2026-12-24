@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { SIDE, mix } from '../sides'
 import type { Air, Flight } from '../story/steps'
+import { soldier } from './figures'
 import { PLANE, plane, type PlaneKind } from './planes'
 
 export type ToMetres = (p: [number, number]) => [number, number]
@@ -30,6 +31,7 @@ export class AirScene {
   private flames: THREE.InstancedMesh
   private glows: THREE.InstancedMesh
   private beams: THREE.InstancedMesh
+  private jumpers?: { canopy: THREE.InstancedMesh; man: THREE.InstancedMesh; spots: { x: number; z: number; ll: [number, number] }[] }
   private m = new THREE.Matrix4()
   private none = new THREE.Quaternion()
   private air: Air
@@ -55,12 +57,24 @@ export class AirScene {
     this.flames = inst(new THREE.ConeGeometry(1, 3.4, 6).translate(0, 1.5, 0), new THREE.MeshBasicMaterial({ color: '#ff9a3c' }), 900)
     this.glows = inst(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff7a24', map: glowTexture(), transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }), 200)
     this.beams = inst(new THREE.ConeGeometry(0.035, 1, 20, 1, true).rotateX(Math.PI).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: '#cfdcff', transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }), air.lights?.length ?? 0)
+    if (air.drop) {
+      const { at, reach, n, side } = air.drop, [cx, cz] = xz(at), kx = 111_320 * Math.cos((at[1] * Math.PI) / 180)
+      const canopy = new THREE.SphereGeometry(0.5, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2.3).scale(1, 0.8, 1)
+      this.jumpers = {
+        canopy: inst(canopy, new THREE.MeshLambertMaterial({ color: '#f3ecda', flatShading: true, side: THREE.DoubleSide }), n),
+        man: inst(soldier(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: SIDE[side].color }), n),
+        spots: Array.from({ length: n }, (_, i) => {
+          const a = rnd(i + 3) * Math.PI * 2, r = Math.sqrt(rnd(i + 60)) * reach, x = Math.cos(a) * r, z = Math.sin(a) * r
+          return { x: cx + x, z: cz + z, ll: [at[0] + x / kx, at[1] - z / 111_250] }
+        }),
+      }
+    }
     this.glows.renderOrder = 1; this.beams.renderOrder = 3
   }
 
   dispose() {
     for (const { mesh } of this.squads) { (mesh.material as THREE.Material).dispose(); mesh.dispose() }
-    for (const x of [this.puffs, this.soot, this.flames, this.glows, this.beams]) { x.geometry.dispose(); (x.material as THREE.Material).dispose(); x.dispose() }
+    for (const x of [this.puffs, this.soot, this.flames, this.glows, this.beams, ...(this.jumpers ? [this.jumpers.canopy, this.jumpers.man] : [])]) { x.geometry.dispose(); (x.material as THREE.Material).dispose(); x.dispose() }
   }
 
   update(t: number, height: (p: [number, number]) => number) {
@@ -118,6 +132,15 @@ export class AirScene {
     for (const [n, [lo, la, long]] of (this.air.lights ?? []).entries()) {
       const [x, z] = this.xz([lo, la]), a = Math.sin(t * 0.16 + n * 2.1) * 0.42, b = Math.cos(t * 0.13 + n * 1.3) * 0.36
       put(this.beams, n, new THREE.Vector3(x, height([lo, la]), z), long, long, long, new THREE.Quaternion().setFromEuler(new THREE.Euler(a, 0, b)))
+    }
+    if (this.jumpers) {
+      const { high, size, period } = this.air.drop!, { canopy, man, spots } = this.jumpers
+      spots.forEach(({ x, z, ll }, i) => { // each floats down, stands a while with the parachute gone, then jumps again
+        const life = ((t / period + rnd(i + 9)) % 1) / 0.8, land = Math.max(0, height(ll)), up = Math.max(0, 1 - life) * (high - land), sway = Math.sin(t * 1.1 + i) * size * 0.12 * Math.min(1, up / size)
+        const p = new THREE.Vector3(x + sway, land + up, z), open = smooth(life / 0.06) * (life > 1 ? 0 : 1), gone = smooth(life / 0.04) * smooth((1.25 - life) / 0.05)
+        put(man, i, p, size * 0.62 * gone); put(canopy, i, new THREE.Vector3(p.x, p.y + size * 0.95, p.z), size * open)
+      })
+      canopy.instanceMatrix.needsUpdate = man.instanceMatrix.needsUpdate = true
     }
     if (this.air.flak) {
       const { at, reach, low, high, n, size } = this.air.flak, [cx, cz] = this.xz(at)

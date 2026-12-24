@@ -12,7 +12,7 @@ import { makeStyle } from './map/style'
 import { addHatching, controller, loadControl, showState, stateIndex, tintBlocks } from './map/control'
 import { showAttacks } from './map/arrows'
 import { AtlasLayer, CASTLE } from './three/layer'
-import { drawTimeline, drawLegend, drawStory, markDate } from './ui/panels'
+import { drawTimeline, drawLegend, drawStory, markButton, markDate } from './ui/panels'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -44,6 +44,9 @@ let active = 0
 let exploring = false
 /** Step a click or key press is heading for. Steps scrolled past on the way there are ignored. */
 let heading: number | null = null
+/** The map has loaded; until then a chosen date only moves the text, and the map starts there. */
+let marks: maplibregl.Marker[] = []
+let ready = false, first = 0
 
 const map = new maplibregl.Map({
   container: 'map', style: makeStyle(), center: STEPS[0].camera.center, zoom: 3.6, pitch: 18, maxPitch: 75, minZoom: 2.8, maxZoom: CLOSEST,
@@ -66,6 +69,8 @@ function show(i: number, fly = true) {
   layer.grow(s.wild)
   map.setPaintProperty('snow', 'background-opacity', s.wild?.snow ?? 0)
   showAttacks(map, s.attacks ?? [])
+  marks.forEach((m) => m.remove())
+  marks = (s.marks ?? []).map((m) => new maplibregl.Marker({ element: markButton(m) }).setLngLat(m.at).addTo(map))
   ;(map.getSource('armies') as maplibregl.GeoJSONSource).setData({
     type: 'FeatureCollection',
     features: [
@@ -107,6 +112,7 @@ function goTo(i: number) {
   const k = Math.max(0, Math.min(STEPS.length - 1, i)), c = cards[k]
   // centre the card, or start at its top if it is taller than the panel
   story.scrollTo({ top: c.offsetTop + Math.min(0, (c.offsetHeight - story.clientHeight) / 2), behavior: calm ? 'auto' : 'smooth' })
+  if (!ready) { first = active = heading = k; markDate(k); return }
   if (k !== active) { heading = k; show(k) } else if (exploring) flyHere()
 }
 
@@ -130,6 +136,7 @@ for (const ev of ['wheel', 'touchstart', 'pointerdown'] as const) story.addEvent
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+  if ((e.target as Element).closest?.('.wheel') && /^Arrow(Up|Down)$/.test(e.key)) return // the year wheel turns itself
   const step = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key]
   if (step) { e.preventDefault(); e.stopPropagation(); goTo(active + step) }
 }, { capture: true })
@@ -170,8 +177,8 @@ Promise.all([loadControl(), map.once('style.load')]).then(() => {
   })
   map.on('moveend', () => { settle(); tintBlocks(map) })
   story.addEventListener('scroll', followScroll, { passive: true })
-  const mid = story.scrollTop
-  show(0); if (mid) followScroll()
+  ready = true
+  show(first); if (!first && story.scrollTop) followScroll()
   map.once('idle', () => performance.mark('first-view'))
   // credits start open, then fold into the (i) button
   setTimeout(() => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 6000)
@@ -181,4 +188,4 @@ Promise.all([loadControl(), map.once('style.load')]).then(() => {
 })
 
 Object.assign(window, { // handy in the browser console
-  atlas: { map, layer, goTo, STEPS } })
+  atlas: { map, layer, goTo, STEPS, get ready() { return ready } } })
