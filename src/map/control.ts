@@ -1,22 +1,44 @@
 import type { FeatureCollection, MultiPolygon, Polygon, Position } from 'geojson'
-import type { Map } from 'maplibre-gl'
+import type { GeoJSONSource, Map } from 'maplibre-gl'
 import { SIDE, mix, type Side } from '../sides'
 import { FILL_OPACITY, SLOTS, type Status } from './style'
 
 type Props = { side: Side; status: Status; name: string; steps: number[] }
 type Control = FeatureCollection<Polygon | MultiPolygon, Props> & { steps: string[] }
 
-let data: Control
+let steps: string[] = []
+const features: Control['features'] = []
 let slot = 0
 let current = -1
 
-export async function loadControl() {
-  const r = await fetch('data/control.json')
+const get = async (file: string) => {
+  const r = await fetch(`data/${file}.json`)
   if (!r.ok) throw new Error('Could not load the map data')
-  data = await r.json()
+  return (await r.json()) as Control
+}
+export const FIRST_YEAR = '1939'
+let have = '' // the last year loaded
+let queue: Promise<void> = Promise.resolve()
+export const hasYear = (state: string) => state.slice(0, 4) <= have
+/** Fetch the borders up to and including a year. Each year's file holds only what the years before it did not. */
+export function loadYear(map: Map, state: string) {
+  const want = state.slice(0, 4)
+  const job = queue.then(async () => {
+    for (let y = have ? String(+have + 1) : FIRST_YEAR; y <= want; y = String(+y + 1)) {
+      const [control, lines] = await Promise.all([get(`control-${y}`), get(`lines-${y}`)])
+      steps = control.steps
+      features.push(...control.features)
+      const [a, b] = ['control', 'lines'].map((k) => map.getSource(k) as GeoJSONSource)
+      if (y === FIRST_YEAR) { a.setData(control); b.setData(lines) }
+      else { a.updateData({ add: control.features }); b.updateData({ add: lines.features }) }
+      have = y
+    }
+  })
+  queue = job.catch(() => {}) // a failed year can be asked for again
+  return job
 }
 export const stateIndex = (id: string) => {
-  const i = data.steps.indexOf(id)
+  const i = steps.indexOf(id)
   if (i < 0) throw new Error(`No map state for ${id}`)
   return i
 }
@@ -64,7 +86,7 @@ const inRing = ([x, y]: Position, r: Position[]) => {
 }
 /** Who controls a point in a given state. The same data colours the map, the buildings and the landmarks. */
 export function controller(at: Position, i = current): { side: Side; status: Status; name: string } | null {
-  for (const f of data.features) {
+  for (const f of features) {
     if (!f.properties.steps.includes(i)) continue
     const ps = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
     if (ps.some((p) => p.reduce((h, r) => h !== inRing(at, r), false))) return f.properties

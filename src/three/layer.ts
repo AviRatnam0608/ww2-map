@@ -195,7 +195,7 @@ export class AtlasLayer implements CustomLayerInterface {
     k.mesh?.material.color.set(k.side === 'neutral' ? '#ffffff' : mix('#ffffff', SIDE[k.side].color, k.m.tint)).multiplyScalar(1.25)
   }
 
-  private sky?: { spec: Air; view: AirScene; reach: number }
+  private sky?: { spec: Air; view: AirScene; reach: number; wide: boolean }
   /** Send up a step's aircraft, or clear them away. Enlarged ones get their size from the step's own zoom. */
   fly(spec: Air | undefined, zoom: number) {
     if (!this.map) return
@@ -205,7 +205,7 @@ export class AtlasLayer implements CustomLayerInterface {
     if (spec) {
       const wide = THREE.MathUtils.clamp(this.map.getContainer().clientWidth / 1000, 0.6, 1)
       const metres = 1 / (512 * 2 ** zoom * maplibregl.MercatorCoordinate.fromLngLat(spec.at).meterInMercatorCoordinateUnits())
-      this.sky = { spec, view: new AirScene(spec, (p) => this.metres(spec.at, p), (px) => px * wide * metres), reach: Math.max(0.5, 900 / 2 ** zoom) }
+      this.sky = { spec, view: new AirScene(spec, (p) => this.metres(spec.at, p), (px) => px * wide * metres), reach: Math.max(0.5, 900 / 2 ** zoom), wide: zoom < 9.5 }
     }
     this.map.triggerRepaint()
   }
@@ -340,9 +340,9 @@ export class AtlasLayer implements CustomLayerInterface {
       this.place(ANCHOR, 0, matrix)
       this.renderer.render(this.field, this.camera)
     }
-    // Darkness only falls on the scene itself, not on the country seen from far off.
+    // Darkness only falls on the scene itself, not on the country seen from far off, unless the step itself is about the whole country.
     const at = this.sky?.spec.at, there = at ? this.within(at, this.sky!.reach) : false
-    const u = (this.dark.material as THREE.ShaderMaterial).uniforms.k, want = there ? this.gloom * THREE.MathUtils.clamp((zoom - 9.5) / 2.5, 0, 1) : 0
+    const u = (this.dark.material as THREE.ShaderMaterial).uniforms.k, want = there ? this.gloom * (this.sky!.wide ? 1 : THREE.MathUtils.clamp((zoom - 9.5) / 2.5, 0, 1)) : 0
     if (Math.abs(u.value - want) > 0.004) { u.value = calm ? want : u.value + THREE.MathUtils.clamp(want - u.value, -dt * 1.1, dt * 1.1); moving = true }
     if (u.value > 0.004) this.renderer.render(this.veil, this.camera)
     if (this.sky && there) {
@@ -350,6 +350,12 @@ export class AtlasLayer implements CustomLayerInterface {
       this.place(this.sky.spec.at, 0, matrix); this.renderer.render(this.sky.view.scene, this.camera)
       moving = !calm || moving
     }
-    if (moving) this.map.triggerRepaint()
+    if (moving) this.again()
+  }
+  private nap = 0
+  /** Ask for the next frame of an animation: at full speed while the map moves, else about 30 a second, since each one redraws the whole map. */
+  private again() {
+    if (this.map.isMoving()) return this.map.triggerRepaint()
+    if (!this.nap) this.nap = window.setTimeout(() => { this.nap = 0; this.map.triggerRepaint() }, 26)
   }
 }

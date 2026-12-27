@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "data": "pipeline/.venv/bin/python pipeline/build.py",
+    "photos": "pipeline/.venv/bin/python pipeline/photos.py",
     "check": "pipeline/.venv/bin/python pipeline/check.py && node --test tests/*.test.mjs"
   },
   "dependencies": {

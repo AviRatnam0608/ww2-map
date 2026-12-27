@@ -1,6 +1,6 @@
 # Europe at War: a 3D atlas
 
-A scroll-driven 3D map of the Second World War in Europe. It currently covers September 1939 to May 1941: Poland, the Winter War, Norway, the fall of France, the Battle of Britain, the Blitz, the Balkans, Crete and the Western Desert, with two steps on the war in Asia.
+A scroll-driven 3D map of the Second World War in Europe. It currently covers September 1939 to September 1941: Poland, the Winter War, Norway, the fall of France, the Battle of Britain, the Blitz, the Balkans, Crete, the Western Desert, the invasion of the Soviet Union and the mass shootings of the Holocaust, with three steps on the war in Asia.
 
 Scroll to follow the story, or use the timeline. Drag, pinch or Ctrl/⌘ + scroll to explore, then press **Resume story** to return.
 
@@ -38,6 +38,10 @@ npm run data
 npm run check
 ```
 
+The borders are written as one file per year, and the app loads 1939 first and the rest in the background. While working on a few dates, name them to rebuild only those: `pipeline/.venv/bin/python pipeline/build.py 1941-09-08`. Run `npm run data` once at the end.
+
+After adding a photo to `public/photos/`, run `npm run photos` to make the small copy shown in the side panel.
+
 The finished 3D models are included. Rebuilding them needs Blender 5.3 and a Warsaw building-outline file from OpenStreetMap (`pipeline/cache/warsaw_osm.json`), which `fetch.py` does not download yet.
 
 `node --test tests/*.test.mjs` runs the story checks alone, without Python.
@@ -54,6 +58,8 @@ The finished 3D models are included. Rebuilding them needs Blender 5.3 and a War
 - **China, 1939 and 1940:** the occupied area is a rough outline drawn from the dates cities were captured. Japan really controlled mostly cities and railways inside it. Japan is coloured as Axis throughout, although it only signed the pact in September 1940.
 - **Greece, Albania and Egypt, 1940:** the lines are traced from published campaign maps, and army sizes are estimates.
 - **Libya and the Balkans, 1941:** the lines are rough, drawn from the dates towns changed hands. Occupied Yugoslavia and Greece keep their pre-war outlines, whoever annexed the land. Army sizes are estimates.
+- **The Eastern Front, 1941:** the lines are estimates joined from the dates towns changed hands, not traced from a published map. Army sizes are estimates, the German ones from division counts.
+- **Babyn Yar and the mass shootings:** the memorials at Babyn Yar are placed from the coordinates of photos taken there. The places marked on the wider map are a few of many hundreds.
 - **The Warsaw Ghetto step** shows today's memorials on the line of the wall, with positions from OpenStreetMap (the Palace of Culture one from its photo's coordinates). It is not a complete outline. Each dot opens a text and, for 13 of 18, a photo; authors and licences are shown under each photo.
 - **Crete and the Bismarck** are illustrations: planes, parachutes, soldiers and trees are enlarged, and the ships are true to size but were kilometres apart.
 - **Aircraft** are simple models, greatly enlarged and flying lower and closer together than they did. Their routes are invented to show what happened.
@@ -70,4 +76,4 @@ The finished 3D models are included. Rebuilding them needs Blender 5.3 and a War
 - Coastlines: Natural Earth (public domain)
 - Fronts and strengths: R. M. Kennedy, [*The German Campaign in Poland (1939)*](https://www.ibiblio.org/hyperwar/USA/DAP-Poland/index.html), US Army, 1956
 - 1940 fronts: US Military Academy campaign maps 11 to 15 (public domain)
-- Photos: Wikimedia Commons, public domain, except the Danish position at Åbenrå (Thy Christensen / National Museum of Denmark, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)), the ghetto wall marker (Samotny Wędrowiec, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), and two photos of Greece and Crete (German Federal Archives, [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en)). Each photo links to its source when enlarged. The ghetto wall marker photos are by Adrian Grycuk, Panek and Wistula (CC BY-SA 3.0/4.0), Monikoska (CC BY 3.0) and Cybularny (CC0), and were made smaller.
+- Photos: Wikimedia Commons, public domain, except the Danish position at Åbenrå (Thy Christensen / National Museum of Denmark, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)), the ghetto wall marker (Samotny Wędrowiec, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), and photos of Greece, Crete and the invasion of the Soviet Union (German Federal Archives; Moosdorf for the last, [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en)). Each photo links to its source when enlarged. The ghetto wall marker photos are by Adrian Grycuk, Panek and Wistula (CC BY-SA 3.0/4.0), Monikoska (CC BY 3.0) and Cybularny (CC0), and were made smaller. For June to September 1941: Paneriai by Avishai Teicher ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)), upyernoz ([CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)) and Adam Jones (CC BY-SA 2.0); Babyn Yar by Сарапулов (CC BY-SA 4.0, cropped) and Adam Jones (CC BY-SA 2.0); Leningrad by Boris Kudoyarov / RIA Novosti (CC BY-SA 3.0); the border crossing colourised by Cassowary Colorizations (CC BY 2.0).

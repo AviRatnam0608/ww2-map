@@ -129,6 +129,39 @@ for n, lo, la, v in [
     ("Baghdad", 44.37, 33.31, (N, N, N, XA, XA)), ("Beirut", 35.5, 33.89, (N,) * 5), ("Nicosia", 33.36, 35.17, (A,) * 5),
 ]:
     WANT[n] = (lo, la, dict(zip(SPRING, v)))
+# The Eastern Front, from the date each town was taken. None = fought over that day, or taken within a day or two of it
+EAST = ["1941-06-22", "1941-07-08", "1941-07-16", "1941-09-08", "1941-09-16", "1941-09-29"]
+_was = {n: w.get("1941-05-27") for n, (_, _, w) in WANT.items()}
+_so, _s = (SO, XO, XO, XO, XO, XO), (S, XO, XO, XO, XO, XO)
+_held, FO = (S,) * 6, ("finland", "occupied")
+ROWS = {
+    "Białystok": _so, "Lwów": _so, "Wilno": _so, "Grodno": _so, "Baranowicze": _so, "Równe": _so, "Tarnopol": _so, "Brześć": _so,
+    "Kaunas": (23.9, 54.9, _so), "Riga": (24.11, 56.95, _so), "Daugavpils": (26.53, 55.87, _so), "Tallinn": (24.75, 59.43, (SO, SO, SO, XO, XO, XO)), "Tartu": (26.72, 58.38, (SO, None, None, XO, XO, XO)),
+    "Narva": (28.19, 59.37, (SO, SO, SO, XO, XO, XO)), "Kuressaare": (22.48, 58.25, (SO,) * 3 + (SO, None, None)), "Minsk": (27.56, 53.9, _s), "Bobruisk": (29.22, 53.14, _s), "Ostrov": (28.35, 57.34, _s),
+    "Pskov": (28.33, 57.82, (S, None, XO, XO, XO, XO)), "Vitebsk": (30.2, 55.19, (S, None, XO, XO, XO, XO)), "Smolensk": (32.05, 54.78, (S, S, XO, XO, XO, XO)), "Mogilev": (30.33, 53.9, (S, S, None, XO, XO, XO)),
+    "Zhytomyr": (28.66, 50.25, (S, None, XO, XO, XO, XO)), "Vinnytsia": (28.47, 49.23, (S, S, S, XO, XO, XO)), "Kamianets-Podilskyi": (26.58, 48.68, (S, S, XO, XO, XO, XO)), "Uman": (30.22, 48.75, (S, S, S, XO, XO, XO)),
+    "Chișinău": (28.86, 47.02, (S, S, None, XO, XO, XO)), "Bălți": (27.93, 47.76, (S, None, XO, XO, XO, XO)), "Mykolaiv": (32.0, 46.97, (S, S, S, XO, XO, XO)), "Kherson": (32.6, 46.64, (S, S, S, XO, XO, XO)), "Odessa": (30.73, 46.48, _held),
+    "Kyiv": (30.52, 50.45, (S, S, S, S, S, XO)), "Chernihiv": (31.3, 51.5, (S, S, S, None, XO, XO)), "Konotop": (33.2, 51.24, (S, S, S, None, XO, XO)), "Romny": (33.47, 50.75, (S, S, S, S, XO, XO)), "Lokhvytsia": (33.27, 50.36, (S, S, S, S, XO, XO)),
+    "Lubny": (33.0, 50.02, (S, S, S, S, XO, XO)), "Pyriatyn": (32.51, 50.24, (S, S, S, S, S, XO)), "Cherkasy": (32.06, 49.44, (S, S, S, XO, XO, XO)), "Kremenchuk": (33.42, 49.07, (S, S, S, None, XO, XO)), "Poltava": (34.55, 49.59, (S, S, S, S, S, XO)),
+    "Dnipropetrovsk": (35.05, 48.46, (S, S, S, XO, XO, XO)), "Zaporizhzhia": (35.2, 47.84, _held), "Kharkiv": (36.23, 49.99, _held), "Sevastopol": (33.52, 44.6, _held), "Simferopol": (34.1, 44.95, _held), "Rostov-on-Don": (39.7, 47.23, _held),
+    "Leningrad": (30.32, 59.94, _held), "Kronstadt": (29.77, 59.99, _held), "Oranienbaum": (29.77, 59.91, _held), "Shlisselburg": (31.03, 59.94, (S, S, S, None, XO, XO)), "Mga": (31.06, 59.75, (S, S, S, XO, XO, XO)), "Volkhov": (32.32, 59.92, _held),
+    "Gatchina": (30.13, 59.57, (S, S, S, S, XO, XO)), "Novgorod": (31.28, 58.52, (S, S, S, XO, XO, XO)), "Staraya Russa": (31.35, 57.99, (S, S, S, XO, XO, XO)), "Luga": (29.85, 58.74, (S, S, S, XO, XO, XO)), "Tikhvin": (33.54, 59.64, _held),
+    "Velikiye Luki": (30.53, 56.34, (S, S, S, XO, XO, XO)), "Yelnya": (33.18, 54.58, (S, S, S, S, S, S)), "Roslavl": (32.86, 53.95, (S, S, S, XO, XO, XO)), "Vyazma": (34.3, 55.21, _held), "Bryansk": (34.36, 53.25, _held), "Oryol": (36.06, 52.97, _held),
+    "Gomel": (30.99, 52.44, (S, S, S, XO, XO, XO)), "Moscow": (37.62, 55.75, _held), "Kalinin": (35.9, 56.86, _held), "Tula": (37.62, 54.19, _held), "Murmansk": (33.08, 68.97, _held), "Petrozavodsk": (34.35, 61.78, _held),
+    "Vyborg": (S, S, S, FO, FO, FO), "Sortavala": (30.69, 61.7, (S, S, None, FO, FO, FO)), "Olonets": (32.97, 60.98, (S, S, S, FO, FO, FO)),
+    "Damascus": (36.3, 33.51, (N, N, AO, AO, AO, AO)), "Beirut": (N, N, AO, AO, AO, AO), "Baghdad": (AA,) * 6,
+}
+for n, r in ROWS.items():
+    if len(r) == 3: WANT[n] = (*r[:2], dict(zip(EAST, r[2])))
+    else: WANT[n][2].update(zip(EAST, r))
+for n, (lo, la, w) in WANT.items():
+    if n in ROWS or _was.get(n) is None: continue
+    if _was[n] == XA and 20.2 < lo < 30 and 43.6 < la < 48.3 and n not in ("Sofia", "Varna", "Plovdiv") : w.update(dict.fromkeys(EAST, X))  # Romania
+    elif _was[n][0] == "soviet": continue  # only the towns listed above are known by date
+    else: w.update(dict.fromkeys(EAST, _was[n]))
+for n, (lo, la, w) in WANT.items():  # Finland went to war on 25 June
+    if n in ("Petsamo", "Suomussalmi") or w.get("1939-12-13") == F and _was.get(n) == N: w.update(zip(EAST, (N, F, F, F, F, F)))
+for n in ("Heraklion", "Rethymno", "Sfakia", "Sitia"): WANT[n][2].update(dict.fromkeys(EAST, XO))  # Crete fell on 1 June
 # Asia on 16 September 1939 and 27 September 1940, from the dates each city was taken
 for w, names in {
     (XO, XO): [("Beiping", 116.4, 39.9), ("Tientsin", 117.2, 39.13), ("Taiyuan", 112.55, 37.87), ("Baotou", 109.84, 40.65), ("Kalgan", 114.88, 40.82), ("Linfen", 111.52, 36.08), ("Tsinan", 117.0, 36.65), ("Tsingtao", 120.35, 36.1),
@@ -147,8 +180,13 @@ for w, names in {
         WANT[n] = (lo, la, dict(zip(("1939-09-16", "1940-09-27"), w)))
 
 
+for n, (lo, la, w) in WANT.items():  # Japan's army moved into the rest of Indochina in July 1941; the cities of China and beyond stayed as they were
+    if "1940-09-27" in w and lo > 70: w["1941-07-28"] = XO if n in ("Hanoi", "Saigon") else w["1940-09-27"]
+
+
 def main():
-    d = json.loads((DATA / "control.json").read_text())
+    parts = [json.loads(f.read_text()) for f in sorted(DATA.glob("control-*.json"))]
+    d = {"steps": parts[0]["steps"], "features": [x for p in parts for x in p["features"]]}
     bad = []
     fs = [(shape(f["geometry"]), f["properties"]) for f in d["features"]]
     n = 0

@@ -9,7 +9,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { SIDE } from './sides'
 import { STEPS } from './story/steps'
 import { makeStyle } from './map/style'
-import { addHatching, controller, loadControl, showState, stateIndex, tintBlocks } from './map/control'
+import { addHatching, controller, hasYear, loadYear, showState, stateIndex, tintBlocks } from './map/control'
 import { showAttacks } from './map/arrows'
 import { AtlasLayer, CASTLE } from './three/layer'
 import { drawTimeline, drawLegend, drawStory, markButton, markDate } from './ui/panels'
@@ -49,6 +49,7 @@ let marks: maplibregl.Marker[] = []
 let ready = false, first = 0
 
 const map = new maplibregl.Map({
+  ...(devicePixelRatio > 2 ? { pixelRatio: 2 } : {}), // sharper than this only costs battery
   container: 'map', style: makeStyle(), center: STEPS[0].camera.center, zoom: 3.6, pitch: 18, maxPitch: 75, minZoom: 2.8, maxZoom: CLOSEST,
   maxBounds: EUROPE, attributionControl: false, canvasContextAttributes: { antialias: true },
 })
@@ -60,7 +61,16 @@ function setExploring(on: boolean) { exploring = on; resume.hidden = !on }
 
 function show(i: number, fly = true) {
   active = i
-  const s = STEPS[i], state = stateIndex(s.state)
+  cards.forEach((c, k) => c.classList.toggle('active', k === i))
+  markDate(i)
+  for (const im of cards[i + 1]?.querySelectorAll('img') ?? []) im.loading = 'eager' // have the next step's photos ready
+  const s = STEPS[i]
+  if (!hasYear(s.state)) { // its borders are still on their way
+    if (fly) flyHere()
+    loadYear(map, s.state).then(() => { if (active === i) show(i, false) }, () => { if (active === i) { note.textContent = 'The borders for this date could not load. Check your connection, then choose the date again.'; note.hidden = false } })
+    return
+  }
+  const state = stateIndex(s.state)
   showState(map, state)
   layer.muster(s.armies)
   layer.sail(s.fleet, cam(i).zoom)
@@ -82,8 +92,6 @@ function show(i: number, fly = true) {
   layer.dress(s.castle, controller(CASTLE, state)?.side ?? 'neutral')
   tintBlocks(map)
   if ([s, STEPS[i + 1]].some((x) => x && x.camera.zoom > 12 && Math.abs(x.camera.center[0] - CASTLE[0]) < 0.3)) void layer.load()
-  cards.forEach((c, k) => c.classList.toggle('active', k === i))
-  markDate(i)
   caution()
   if (fly) flyHere()
 }
@@ -154,7 +162,7 @@ addEventListener('resize', () => {
   story.scrollTo({ top: c.offsetTop + Math.min(0, (c.offsetHeight - story.clientHeight) / 2), behavior: 'instant' })
 })
 
-Promise.all([loadControl(), map.once('style.load')]).then(() => {
+map.once('style.load').then(() => loadYear(map, STEPS[0].state)).then(() => {
   addHatching(map)
   map.setTerrain({ source: 'dem', exaggeration: 1 })
   map.addLayer(layer, 'city-dots')
@@ -179,7 +187,7 @@ Promise.all([loadControl(), map.once('style.load')]).then(() => {
   story.addEventListener('scroll', followScroll, { passive: true })
   ready = true
   show(first); if (!first && story.scrollTop) followScroll()
-  map.once('idle', () => performance.mark('first-view'))
+  map.once('idle', () => { performance.mark('first-view'); loadYear(map, STEPS.at(-1)!.state).catch(() => {}) }) // the later years follow quietly
   // credits start open, then fold into the (i) button
   setTimeout(() => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 6000)
 }).catch((e) => {

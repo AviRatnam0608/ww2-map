@@ -13,7 +13,7 @@ function view(...kids: Node[]) {
   if (!viewer.isConnected) document.body.append(viewer)
   viewer.showModal()
 }
-const picture = (p: Photo) => el('img', { src: `photos/${p.file}.jpg`, alt: p.alt, width: p.size[0], height: p.size[1], loading: 'lazy' })
+const picture = (p: Photo, small = false) => el('img', { src: small ? `photos/small/${p.file}.webp` : `photos/${p.file}.jpg`, alt: p.alt, width: p.size[0], height: p.size[1], loading: 'lazy' })
 const enlarged = (p: Photo) => el('figure', {}, picture(p), el('figcaption', {}, `${p.caption} `,
   el('a', { href: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.page)}`, target: '_blank', rel: 'noopener' }, p.credit)))
 /** A dot on the map that opens the memorial's story. */
@@ -23,7 +23,7 @@ export function markButton(m: Mark) {
   return b
 }
 function figure(p: Photo) {
-  const small = picture(p); if (p.focus) small.style.objectPosition = p.focus
+  const small = picture(p, true); if (p.focus) small.style.objectPosition = p.focus
   const open = el('button', { type: 'button', title: 'Enlarge photo' }, small)
   open.addEventListener('click', () => view(enlarged(p)))
   return el('figure', {}, open, el('figcaption', {}, p.caption))
