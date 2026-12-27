@@ -36,13 +36,24 @@ function mule() {
   ])!
 }
 
+/** A T-34 tank, sized against a soldier 1 unit tall, facing +z. */
+function tank() {
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string) => colour(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c)
+  const hull = new THREE.CylinderGeometry(0.72, 1.06, 0.42, 4).rotateY(Math.PI / 4).scale(1, 1, 1.75).translate(0, 0.72, 0)
+  return mergeGeometries([
+    colour(hull, '#e9ece6'), box(1.05, 0.4, 3.1, 0, 0.42, 0, '#aab09c'),
+    ...[-1, 1].flatMap((s) => [box(0.32, 0.5, 3.4, s * 0.68, 0.3, 0, '#55584e'), ...[-1.2, -0.6, 0, 0.6, 1.2].map((z) => colour(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 10).rotateZ(Math.PI / 2).translate(s * 0.86, 0.27, z), '#8a8f80'))]),
+    colour(new THREE.CylinderGeometry(0.42, 0.62, 0.42, 6).scale(1, 1, 1.25).translate(0, 1.13, 0.2), '#f3f5f1'), colour(new THREE.CylinderGeometry(0.055, 0.065, 1.7, 6).rotateX(Math.PI / 2 - 0.05).translate(0, 1.16, 1.6), '#7b8072'),
+  ])!
+}
+
 /** Woods, snowfall, and troops standing on or marching across real terrain. In metres from `wild.at`. */
 export class WildScene {
   readonly scene = new THREE.Scene()
   private trees: THREE.InstancedMesh
   private spots: { x: number; z: number; ll: [number, number]; s: number; a: number }[] = []
   private men: { mesh: THREE.InstancedMesh; spots: { ll: [number, number]; x: number; z: number; y: number }[]; facing: number }[]
-  private lines: { mesh: THREE.InstancedMesh; mules?: THREE.InstancedMesh; path: { x: number; z: number; y: number; ll: [number, number] }[]; n: number }[]
+  private lines: { mesh: THREE.InstancedMesh; mules?: THREE.InstancedMesh; path: { x: number; z: number; y: number; ll: [number, number] }[]; n: number; pace: number }[]
   private flakes?: THREE.Points
   private next = 0
   private w: Wild
@@ -70,7 +81,7 @@ export class WildScene {
       })
       return { mesh: inst(figure, g.n, SIDE[g.side].color), spots, facing: g.facing }
     })
-    this.lines = w.columns.map((c, i) => ({ n: c.n, mesh: inst(figure, c.n, SIDE[c.side].color), mules: c.mules ? inst(mule(), Math.ceil(c.n / c.mules)) : undefined, path: paths[i].map((p) => ({ x: p.x, z: p.z, y: 0, ll: ll(p.x, p.z) })) }))
+    this.lines = w.columns.map((c, i) => ({ n: c.n, pace: c.tanks ? 0.035 : 0.16, mesh: inst(figure, c.n, SIDE[c.side].color), mules: c.tanks ? inst(tank(), c.n) : c.mules ? inst(mule(), Math.ceil(c.n / c.mules)) : undefined, path: paths[i].map((p) => ({ x: p.x, z: p.z, y: 0, ll: ll(p.x, p.z) })) }))
     if (w.snow) {
       const p = new Float32Array(1800 * 3)
       this.flakes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3)), new THREE.PointsMaterial({ color: '#ffffff', size: 3.2 * Math.min(2, devicePixelRatio), sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false }))
@@ -97,11 +108,11 @@ export class WildScene {
       const last = l.path.length - 1
       let mules = 0
       for (let i = 0; i < l.n; i++) {
-        const k = (((i + (t * 0.16) % l.n) / l.n) % 1) * last, a = Math.min(last - 1, Math.floor(k)), f = k - a, p = l.path[a], n = l.path[a + 1]
+        const k = (((i + (t * l.pace) % l.n) / l.n) % 1) * last, a = Math.min(last - 1, Math.floor(k)), f = k - a, p = l.path[a], n = l.path[a + 1]
         const edge = Math.min(1, k / 4, (last - k) / 4), x = p.x + (n.x - p.x) * f, z = p.z + (n.z - p.z) * f, y = p.y + (n.y - p.y) * f, bearing = Math.atan2(n.x - p.x, -(n.z - p.z))
         const animal = l.mules && i % Math.round(l.n / l.mules.instanceMatrix.count) === 0 && mules < l.mules.instanceMatrix.count
-        const bob = Math.abs(Math.sin(t * 3 + i * 1.7)) * tall * 0.04
-        if (animal) put(l.mules!, mules++, x, y, z, tall * 0.85 * edge, bearing)
+        const tanks = l.pace < 0.1, bob = Math.abs(Math.sin(t * 3 + i * 1.7)) * tall * 0.04
+        if (animal) put(l.mules!, mules++, x, y, z, tall * (tanks ? 1 : 0.85) * edge, bearing)
         put(l.mesh, i, x, y + bob, z, animal ? 0 : tall * edge, bearing)
       }
       l.mesh.instanceMatrix.needsUpdate = true; if (l.mules) { l.mules.count = mules; l.mules.instanceMatrix.needsUpdate = true }

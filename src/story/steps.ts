@@ -10,7 +10,7 @@ export interface Photo { file: string; size: [number, number]; alt: string; capt
 /** One line of advance: a smooth curve through the points, tail first. */
 export interface Thrust { side: Side; path: [number, number][]; /** starts at sea, on nobody's ground */ sea?: boolean; /** larger arrowhead, for maps of whole continents */ size?: number }
 /** A ship. px enlarges it to that many pixels at the step's own zoom, fixed to the map from there; without it the ship is true to size. */
-export interface Vessel { name: string; kind: ShipKind; side: Side; at: [number, number]; heading: number; px?: number; moving?: boolean; burning?: boolean; sinking?: boolean; /** compass bearing of its target */ firing?: number }
+export interface Vessel { name: string; /** put its name above it, clear of the ship moored alongside */ above?: boolean; kind: ShipKind; side: Side; at: [number, number]; heading: number; px?: number; moving?: boolean; burning?: boolean; sinking?: boolean; /** compass bearing of its target */ firing?: number }
 export interface Fleet { anchor: [number, number]; /** in an inlet, or too near the shore, for the border data, which counts it as land */ inshore?: boolean; ships: Vessel[]; torpedoes?: { from: [number, number]; to: [number, number] }[] }
 /** Troops queuing off a beach, with small boats shuttling to the fleet. Metres along the shore, except where noted. */
 export interface Beach { shore: [number, number]; /** compass bearing straight out to sea */ sea: number; queues: number[]; /** which ship of the fleet serves each queue */ ships: number[] }
@@ -36,7 +36,7 @@ export interface Wild {
   at: [number, number]; trees: { kind?: 'olive'; n: number; reach: number; tall: number; /** none grow above this height */ line: number }
   /** snow cover from 0 to 1 */ snow?: number; /** height of a soldier, much enlarged */ tall: number
   groups: { side: Side; at: [number, number]; n: number; wide: number; facing: number }[]
-  /** troops on the march; every so many of them is a pack mule */ columns: { side: Side; path: [number, number][]; n: number; mules?: number }[]
+  /** troops on the march; every so many of them is a pack mule, or all of them are tanks */ columns: { side: Side; path: [number, number][]; n: number; mules?: number; tanks?: boolean }[]
 }
 export interface Step {
   id: string
@@ -59,7 +59,7 @@ export interface Step {
   /** short caution shown over the map */
   note?: string
   /** which part of the world the reader can roam at this step */
-  region?: 'plate' | 'asia'
+  region?: 'plate' | 'asia' | 'hawaii'
   photos?: Photo[]
   /** gives a step its own button beside its date */
   button?: string
@@ -156,6 +156,23 @@ const PHOTO = {
   kyivBurning: { file: 'kyiv-burning', size: [500, 315], alt: 'Smoke hangs over a street of shattered buildings and fallen wires', caption: 'The centre of Kyiv burns, 24 September.', credit: 'Unknown photographer, public domain', page: 'Kyiv-Prorizna 1941.jpg' },
   menorah: { file: 'babyn-menorah', size: [900, 488], alt: 'A large bronze menorah on black steps between bare trees at dusk', caption: 'The Menorah memorial at Babyn Yar, unveiled on 29 September 1991, fifty years after the massacre.', credit: 'Сарапулов, CC BY-SA 4.0', page: 'Пам\'ятний знак «Менора».jpg' },
   order: { file: 'babyn-order', size: [500, 342], alt: 'A printed notice in Russian, Ukrainian and German', caption: 'The order posted in Kyiv on 28 September, in Russian, Ukrainian and German. Anyone who disobeys, it says, will be shot.', credit: 'Unknown author, public domain', page: 'Big-babijar14.jpg' },
+  digging: { file: 'moscow-digging', size: [900, 627], alt: 'Hundreds of women with shovels dig a deep, wide trench', caption: 'Women and older men of Moscow dig an anti-tank ditch, autumn 1941.', credit: 'United States Information Agency, public domain', page: 'Battle of Moscow.jpg' },
+  vyazmaTanks: { file: 'vyazma-tanks', size: [900, 627], alt: 'Tanks drive along a rutted dirt road, with smoke rising behind a wood', caption: 'German tanks near Vyazma, October 1941.', credit: 'Fotoafdrukken Koninklijke Landmacht, CC BY-SA 4.0', page: 'Duitse tanks rukken op tijdens de Kesselschlacht bij Wjasma (2155 078762b).jpg' },
+  redSquare: { file: 'red-square-parade', size: [900, 594], alt: 'Teams of horses pull guns across a snowy Red Square', caption: 'Guns leave the parade on Red Square for the front, 7 November 1941.', credit: 'Anatoliy Garanin, RIA Novosti, CC BY-SA 3.0', page: 'RIAN archive 669659 Soviet troops head to front lines after 1941 Red Square parade.jpg' },
+  winterWood: { file: 'moscow-winter', size: [900, 624], alt: 'Soldiers in white camouflage lie in the snow among tree stumps at the edge of a wood', caption: 'Soviet soldiers in snow camouflage at the edge of a wood near Moscow, December 1941.', credit: 'Oleg Knorring, RIA Novosti, CC BY-SA 3.0', page: 'RIAN archive 284 The war in winter.jpg' },
+  abandoned: { file: 'moscow-abandoned', size: [900, 570], alt: 'A line of empty army lorries stands in the snow beside a road', caption: 'German vehicles abandoned on the Volokolamsk road, December 1941.', credit: 'Ivan Shagin, RIA Novosti, CC BY-SA 3.0', page: 'RIAN archive 697 Nazi vehicles abandoned near Moscow.jpg' },
+  marching: { file: 'moscow-marching', size: [900, 683], alt: 'Long columns of soldiers in winter coats march down a city street', caption: 'Fresh troops march through Moscow to the front, December 1941.', credit: 'Olga Ignatovich, RIA Novosti, CC BY-SA 3.0', page: 'RIAN archive 429 Fresh forces going to the front.jpg' },
+  pearl: { file: 'pearl-attack', size: [900, 634], alt: 'Aerial view of a harbour with a row of large ships beside an island and smoke rising beyond', caption: 'The attack seen from a Japanese aircraft, 7 December 1941. Battleship Row lies beside Ford Island.', credit: 'Japanese aviator, public domain', page: 'Pearl harbor 12-7-41 from attacking plane Nara 80-G-30550.png' },
+  arizona: { file: 'arizona-burning', size: [900, 473], alt: 'A sunken battleship burns under thick black smoke, its mast leaning', caption: 'USS Arizona burning after the explosion.', credit: 'US Navy, public domain', page: 'USS Arizona sinking 2.jpg' },
+  arizonaMemorial: { file: 'arizona-memorial', size: [900, 689], alt: 'A long white memorial building stands in the water across the outline of a sunken ship', caption: 'The memorial built across the wreck of USS Arizona, seen in 1991.', credit: 'US Department of Defense, public domain', page: 'An aerial view of the USS ARIZONA Memorial at the northeast end of Ford Island, with markers in the background indicating battleships lost during the Japanese attack on Pearl Harbor - DPLA - 8281a173fc711d229a9c1ccc4160c50e.jpeg' },
+  pamietamy: { file: 'kulmhof-monument', size: [900, 675], alt: 'A long concrete monument in a forest clearing, with carved figures and the word Pamiętamy', caption: 'The monument in the forest where the victims were buried. “Pamiętamy” means “We remember”.', credit: 'Kolanin, public domain', page: 'Kulmhof - pomnik.jpg' },
+  lodzChildren: { file: 'lodz-children', size: [816, 537], alt: 'A long column of small children in coats and hats walks past a guard', caption: 'Children of the Łódź ghetto on their way to be deported to Chełmno, September 1942.', credit: 'Unknown photographer, public domain', page: 'Lodz Ghetto children deportation to Chelmno.jpg' },
+  podchlebnik: { file: 'podchlebnik', size: [384, 500], alt: 'Portrait of a man in a flat cap, jacket and tie', caption: 'Michał Podchlebnik in 1945. He escaped from the forest camp and testified against those who ran it.', credit: 'Unknown photographer, public domain', page: 'Michal Podchlebnik (Chelmno survivor).jpg' },
+  kulmhofForest: { file: 'kulmhof-forest', size: [900, 675], alt: 'A wide forest clearing with a long concrete monument covered in raised lettering', caption: 'The clearing and the back of the monument, with its inscription.', credit: 'Lestat (Jan Mehlich), CC BY-SA 3.0', page: 'Chełmno - Pomnik 01.JPG' },
+  kulmhofManor: { file: 'kulmhof-manor', size: [900, 675], alt: 'Low brick foundations in the ground, with a walkway and a small white museum building behind', caption: 'The foundations of the manor house and the museum.', credit: 'PaulinaŻabikowo, CC BY-SA 4.0', page: 'Chełmno Muzeum.jpg' },
+  hongKong: { file: 'hong-kong-parade', size: [900, 541], alt: 'Mounted officers ride down a city street lined with soldiers', caption: 'The Japanese army’s victory parade in Hong Kong, December 1941.', credit: 'Mainichi Newspapers, public domain', page: 'Battle of HK 06.jpg' },
+  princeSinking: { file: 'prince-of-wales-sinking', size: [640, 216], alt: 'A battleship lies low in the water, trailing smoke', caption: 'HMS Prince of Wales sinking off Malaya, 10 December 1941.', credit: 'Unknown photographer, public domain', page: 'HMS Prince of Wales sinking.jpg' },
+  penang: { file: 'penang-refugees', size: [900, 676], alt: 'A dense crowd of men, women and children at a railway station', caption: 'Refugees from Penang at Ipoh station, on their way to Singapore.', credit: 'US Office of War Information, public domain', page: 'War In Malaya, Refugees from Penang at IPOH Station, Berak, on way to Singapore (23916867524).jpg' },
   babynChildren: { file: 'babyn-children', size: [900, 675], alt: 'Bronze figures of a girl with outstretched arms and a slumped toy clown, with flowers at their feet', caption: 'The memorial to the children murdered at Babyn Yar.', credit: 'Adam Jones, CC BY-SA 2.0', page: "Children's Memorial - Babi Yar - Kiev - Ukraine - 01 (26937553692).jpg" },
 } satisfies Record<string, Photo>
 
@@ -994,5 +1011,128 @@ export const STEPS: Step[] = [
     also: [['August–September', 'At Auschwitz, in occupied Poland, the SS first uses poison gas to murder prisoners. Most of the victims are Soviet prisoners of war.']],
     photos: [PHOTO.menorah, PHOTO.order],
     sources: [wiki('Babi_Yar'), wiki('Babi_Yar_memorials'), wiki('Auschwitz_concentration_camp')],
+  },
+  {
+    id: 'typhoon', state: '1941-10-14', date: '14 October 1941', title: 'The drive on Moscow',
+    body: ['Hitler turns his armies back towards Moscow. In two weeks they surround most of the Soviet troops guarding it, near Vyazma and Bryansk. Germany claims 673,000 prisoners; recent research says about 514,000. Now Kaluga and Kalinin have fallen, and only about 90,000 men hold the main line in front of the capital.',
+      'The government is ordered out to Kuibyshev, far to the east, and for two days there is panic in the streets. Stalin stays. By General Zhukov’s count, 250,000 women and teenagers dig trenches and anti-tank ditches by hand.',
+      'Autumn rain and melting snow turn the roads to deep mud, and the German advance slows to a crawl. On 7 November Soviet troops parade on Red Square, then march straight to the front.'],
+    camera: { center: [35.6, 54.85], zoom: 6.2, pitch: 48, bearing: 0, phoneZoom: 5.2 }, castle: 'burned',
+    armies: [a('t9', 'German 9th Army and 3rd Panzer Group', 'axis', 33.6, 56.1, 300_000, 70), a('t4', 'German 4th Army and 4th Panzer Group', 'axis', 34.4, 55.0, 400_000, 80), a('t2', '2nd Panzer Army', 'axis', 35.2, 53.55, 250_000, 40), a('wf', 'Soviet Western Front', 'soviet', 37.2, 55.45, 90_000, 260), a('bf', 'Soviet Bryansk Front', 'soviet', 37.5, 53.4, 60_000, 250)],
+    attacks: [go('axis', [34.2, 56.35], [35.0, 56.45], [35.8, 56.85]), go('axis', [35.2, 55.35], [36.2, 55.4], [36.9, 55.6]), go('axis', [35.9, 52.95], [36.6, 53.4], [37.4, 53.95])],
+    note: 'Front lines and troop numbers are estimates.',
+    also: [
+      ['17 October', 'General Hideki Tōjō is chosen as Japan’s prime minister. Talks with the United States go on, while the army and navy prepare for war.'],
+      ['22–24 October', 'In Odessa, Romanian troops and German units murder about 25,000 to 34,000 Jews. Many are shot. Others are locked in buildings and burned alive.'],
+      ['31 October', 'A U-boat sinks the American destroyer Reuben James in the Atlantic. More than 100 sailors die, though the United States is still neutral.'],
+    ],
+    photos: [PHOTO.digging, PHOTO.vyazmaTanks, PHOTO.redSquare],
+    sources: [wiki('Battle_of_Moscow'), wiki('Operation_Typhoon'), wiki('1941_Odessa_massacre'), wiki('USS_Reuben_James_(DD-245)')],
+  },
+  {
+    id: 'counterattack', state: '1941-12-05', date: '5 December 1941', title: 'Moscow strikes back',
+    body: ['By early December the Germans are 30 kilometres from the Kremlin. They can get no further. Temperatures have dropped far below freezing, engines will not start, and most of the men have no winter clothing.',
+      'On 5 December the Red Army attacks, with fresh divisions that include troops from Siberia and the Far East. The Germans have been told that the Soviet Union has no reserves left.',
+      'Within a month they are driven back 100 to 250 kilometres. Hitler dismisses his army commander and takes command himself. Germany’s plan for a quick victory in the east is finished.'],
+    camera: { center: [36.9, 54.95], zoom: 6.4, pitch: 48, bearing: 0, phoneZoom: 5.5 }, castle: 'burned',
+    armies: [a('c3', '3rd and 4th Panzer Groups', 'axis', 35.9, 56.3, 200_000, 100), a('c4', 'German 4th Army', 'axis', 35.8, 55.05, 250_000, 80), a('c2', '2nd Panzer Army', 'axis', 38.1, 53.4, 150_000, 30), a('kf', 'Soviet Kalinin Front', 'soviet', 36.3, 57.25, 190_000, 200), a('cw', 'Soviet Western Front', 'soviet', 38.6, 55.6, 550_000, 260)],
+    attacks: [go('soviet', [36.7, 57.1], [36.2, 56.75], [35.4, 56.55]), go('soviet', [37.7, 56.5], [37.0, 56.45], [36.4, 56.2]), go('soviet', [38.1, 54.95], [38.2, 54.4], [37.9, 53.85])],
+    note: 'Front lines and troop numbers are estimates.',
+    also: [
+      ['28 November', 'The Red Army retakes Rostov-on-Don a week after losing it. It is the first big German retreat of the war.'],
+      ['6 December', 'Britain goes to war with Finland, Hungary and Romania, Germany’s partners against the Soviet Union.'],
+      ['7 December', 'In Libya, Rommel gives up the siege of Tobruk and retreats. The garrison has held out for eight months.'],
+    ],
+    photos: [PHOTO.marching, PHOTO.abandoned],
+    sources: [wiki('Battle_of_Moscow'), wiki('Battle_of_Rostov_(1941)'), wiki('Operation_Crusader')],
+  },
+  {
+    id: 'snow', state: '1941-12-05', date: '5 December 1941', title: 'In the woods north of Moscow', button: 'In the snow',
+    body: ['Near the small town of Yakhroma, German tanks had crossed the Moscow–Volga Canal a week before. It was the last big obstacle on their way round the city. Soviet troops soon threw them back.',
+      'Now it is the Soviets who move west, through forest and deep snow. Many wear white camouflage, and some are on skis. Their T-34 tanks have wide tracks that cope with snow far better than the German ones.',
+      'Along the roads the Germans leave behind guns, lorries and tanks that will not move in the cold.'],
+    camera: { center: [37.462, 56.283], zoom: 13.5, pitch: 66, bearing: 285, phoneZoom: 12.8 }, armies: [], castle: 'burned',
+    wild: {
+      at: [37.455, 56.285], snow: 0.93, tall: 55, trees: { n: 2800, reach: 3400, tall: 95, line: 2000 },
+      groups: [
+        { side: 'soviet', at: [37.468, 56.280], n: 30, wide: 10, facing: 285 }, { side: 'soviet', at: [37.464, 56.289], n: 24, wide: 8, facing: 270 }, { side: 'axis', at: [37.437, 56.286], n: 20, wide: 7, facing: 100 },
+      ],
+      columns: [
+        { side: 'soviet', n: 5, tanks: true, path: [[37.478, 56.2835], [37.468, 56.2845], [37.458, 56.2838], [37.447, 56.2848]] },
+        { side: 'soviet', n: 26, path: [[37.476, 56.2905], [37.466, 56.2925], [37.455, 56.2915], [37.444, 56.2935]] },
+        { side: 'axis', n: 16, path: [[37.439, 56.2820], [37.430, 56.2815], [37.420, 56.2835], [37.411, 56.2830]] },
+      ],
+    },
+    note: 'Soldiers, tanks and trees are much enlarged. Positions are simplified.',
+    photos: [PHOTO.winterWood],
+    sources: [wiki('Battle_of_Moscow'), wiki('Yakhroma')],
+  },
+  {
+    id: 'pearl-harbor', state: '1941-12-07', date: '7 December 1941', title: 'Pearl Harbor',
+    body: ['It is a quiet Sunday morning in Hawaii. The United States is at peace. Just before eight o’clock, Japanese aircraft come in over the harbour where its Pacific Fleet lies at anchor. Six aircraft carriers have crossed the ocean unseen to launch them.',
+      'Torpedo bombers fly low across the water at Battleship Row. A bomb sets off the ammunition in USS Arizona, and 1,177 of her crew die. Oklahoma rolls over with men trapped inside.',
+      'In about ninety minutes 353 aircraft, in two waves, damage all eight battleships and sink four. They kill 2,403 Americans. But the fleet’s aircraft carriers are at sea, and the fuel tanks and repair yards are untouched. The next day the United States declares war on Japan.'],
+    camera: { center: [-157.9510, 21.3631], zoom: 15.85, pitch: 64, bearing: 321, phoneZoom: 14.7 }, armies: [], castle: 'burned', region: 'hawaii',
+    fleet: {
+      anchor: [-157.9508, 21.3630], inshore: true,
+      ships: [
+        { name: 'USS Nevada', kind: 'nevada', side: 'allied', at: [-157.94861, 21.36603], heading: 231 },
+        { name: 'USS Arizona', kind: 'arizona', side: 'allied', at: [-157.95023, 21.36483], heading: 231, above: true, burning: true, sinking: true }, { name: 'Vestal', kind: 'repair', side: 'allied', at: [-157.94998, 21.36455], heading: 51 },
+        { name: 'Tennessee', kind: 'tennessee', side: 'allied', at: [-157.95185, 21.36362], heading: 231, above: true }, { name: 'West Virginia', kind: 'maryland', side: 'allied', at: [-157.95160, 21.36334], heading: 231, burning: true, sinking: true },
+        { name: 'Maryland', kind: 'maryland', side: 'allied', at: [-157.95347, 21.36241], heading: 231, above: true }, { name: 'Oklahoma', kind: 'nevada', side: 'allied', at: [-157.95322, 21.36213], heading: 231, sinking: true },
+        { name: 'California', kind: 'tennessee', side: 'allied', at: [-157.95671, 21.35999], heading: 231 },
+      ],
+      torpedoes: [{ from: [-157.9482, 21.3592], to: [-157.9530, 21.3620] }, { from: [-157.9466, 21.3604], to: [-157.9514, 21.3632] }],
+    },
+    air: {
+      at: [-157.9508, 21.3630],
+      flights: [
+        { kind: 'kate', side: 'axis', count: 3, scale: 6, period: 20, gap: 3, trail: true, path: [[-157.9395, 21.3530, 260], [-157.9440, 21.3563, 90], [-157.9482, 21.3592, 40], [-157.9530, 21.3622, 95], [-157.9580, 21.3660, 230], [-157.9640, 21.3700, 380]] },
+        { kind: 'kate', side: 'axis', count: 3, scale: 6, period: 22, phase: 0.5, gap: 3, trail: true, path: [[-157.9365, 21.3550, 280], [-157.9420, 21.3578, 95], [-157.9466, 21.3604, 40], [-157.9516, 21.3634, 100], [-157.9560, 21.3672, 240], [-157.9610, 21.3720, 400]] },
+        { kind: 'val', side: 'axis', count: 3, scale: 6, period: 26, phase: 0.3, gap: 3, trail: true, loop: true, path: [[-157.9450, 21.3680, 420], [-157.9500, 21.3650, 190], [-157.9560, 21.3610, 260], [-157.9590, 21.3640, 430], [-157.9530, 21.3690, 520]] },
+        { kind: 'zero', side: 'axis', count: 3, scale: 6, period: 30, phase: 0.7, gap: 2.4, loop: true, path: [[-157.9440, 21.3620, 380], [-157.9500, 21.3580, 330], [-157.9570, 21.3600, 380], [-157.9560, 21.3660, 440], [-157.9490, 21.3670, 430]] },
+      ],
+      flak: { at: [-157.9508, 21.3640], reach: 650, low: 220, high: 520, n: 22, size: 10 },
+    },
+    marks: [{ at: [-157.96268, 21.36893], name: 'USS Utah Memorial', text: 'The old battleship Utah, by then a target ship, was hit by two torpedoes and rolled over. 58 men were killed. Her wreck is still here, and is treated as a war grave.' }, { at: [-157.94992, 21.36482], name: 'USS Arizona Memorial', text: 'The white memorial stands across the sunken ship without touching it. Most of the 1,177 men who died still lie inside.', photo: PHOTO.arizonaMemorial }],
+    note: 'Ships are true to size. Aircraft are enlarged. The buildings are modern.',
+    photos: [PHOTO.pearl, PHOTO.arizona],
+    sources: [wiki('Attack_on_Pearl_Harbor'), wiki('USS_Arizona_Memorial'), wiki('Battleship_Row')],
+  },
+  {
+    id: 'chelmno', state: '1941-12-08', date: '8 December 1941', title: 'Chełmno: the first extermination camp',
+    body: ['While the world’s eyes are on the Pacific, the SS begins something new near this village in occupied Poland. Chełmno, which the Germans call Kulmhof, is not a prison or a labour camp. It exists only to murder people.',
+      'The first victims are the Jews of Koło, a town close by. They are driven to an old manor house and told that they will be sent to work, and must first wash. Instead they are forced into sealed lorries and killed with exhaust gas. Their bodies are buried in the forest.',
+      'Families from the towns around follow, then more than 70,000 people from the Łódź ghetto. Among them are Jews deported from Germany, Austria, Prague and Luxembourg, and about 4,300 Roma. At least 156,300 people are murdered here. Only a handful of prisoners escape.',
+      'One of them, Szlama Ber Winer, reaches the Warsaw ghetto early in 1942 and tells what he has seen. His account is smuggled out. He is caught that spring and murdered at another camp, Bełżec.'],
+    camera: { center: [18.694, 52.153], zoom: 11.7, pitch: 20, bearing: 0, phoneZoom: 10.3 }, armies: [], castle: 'burned',
+    air: { at: [18.694, 52.153], night: 0.55 },
+    marks: [
+      { at: [18.6298, 52.19405], name: 'Koło: memorial to the town’s Jews', text: 'The town’s synagogues stood here. The Germans destroyed the larger one in 1939 and used the smaller as an assembly point for deportations. The Jews of Koło were the first to be murdered at Chełmno.' },
+      { at: [18.74838, 52.11402], name: 'The manor house', text: 'Victims were brought here first. The SS blew the house up in 1943 to hide what had been done. Its foundations have been uncovered, and there is now a museum beside them.', photo: PHOTO.kulmhofManor },
+      { at: [18.7230, 52.15403], name: 'The forest cemetery', text: 'The dead were buried, and later burned, in clearings in this forest. The inscription on the monument speaks for the victims. All were taken, it says, from the old to the infants, and it asks that their murderers be punished.', photo: PHOTO.kulmhofForest },
+    ],
+    note: 'Each dot is a memorial. Select one to read about it.',
+    photos: [PHOTO.pamietamy, PHOTO.lodzChildren, PHOTO.podchlebnik],
+    sources: [{ label: 'Holocaust Encyclopedia: Chelmno', url: 'https://encyclopedia.ushmm.org/content/en/article/chelmno' }, wiki('Chełmno_extermination_camp'), wiki('Łódź_Ghetto'), wiki('Grojanowski_Report'), { label: 'Museum of the former German Kulmhof death camp', url: 'https://chelmno-muzeum.eu/' }],
+  },
+  {
+    id: 'southeast-asia', state: '1941-12-25', date: '25 December 1941', title: 'A world war',
+    body: ['Within hours of Pearl Harbor, Japan attacks across Southeast Asia. Its troops land in Thailand and British Malaya, and its aircraft destroy much of the American air force in the Philippines on the ground. Guam falls on 10 December.',
+      'The same day Japanese aircraft sink the battleship Prince of Wales and the battlecruiser Repulse off Malaya. Some 840 sailors die. On Christmas Day Hong Kong surrenders, after 18 days of fighting by British, Indian, Canadian and local troops.',
+      'On 11 December Germany and Italy declare war on the United States. The war in Europe and the war in Asia are now one. Against the Axis stand the British Empire, the Soviet Union, China and the United States.'],
+    camera: { center: [112.5, 9.5], zoom: 4.1, pitch: 22, bearing: 0, phoneZoom: 3.1 }, armies: [], castle: 'burned', region: 'asia',
+    attacks: [
+      { side: 'axis', size: 6, sea: true, path: [[108.2, 9.2], [105.6, 7.6], [102.6, 6.5]] }, { side: 'axis', size: 6, sea: true, path: [[119.3, 21.4], [118.9, 18.9], [120.1, 16.6]] },
+      { side: 'axis', size: 6, sea: true, path: [[132.5, 7.6], [129.5, 6.6], [126.4, 6.8]] }, { side: 'axis', size: 6, sea: true, path: [[110.2, 10.6], [111.6, 6.8], [110.6, 2.2]] },
+    ],
+    note: 'Front lines are rough estimates.',
+    also: [
+      ['8 December', 'The United States and Britain declare war on Japan. China, at war with Japan since 1937, declares war on Japan, Germany and Italy the next day.'],
+      ['22 December', 'Churchill and Roosevelt meet in Washington. They agree to defeat Germany first.'],
+      ['23 December', 'Japan captures Wake Island at the second attempt.'],
+    ],
+    photos: [PHOTO.hongKong, PHOTO.princeSinking, PHOTO.penang],
+    sources: [wiki('Malayan_campaign'), wiki('Philippines_campaign_(1941–1942)'), wiki('Battle_of_Hong_Kong'), wiki('Sinking_of_Prince_of_Wales_and_Repulse'), wiki('German_declaration_of_war_against_the_United_States')],
   },
 ]

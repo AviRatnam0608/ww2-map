@@ -162,6 +162,23 @@ for n, (lo, la, w) in WANT.items():
 for n, (lo, la, w) in WANT.items():  # Finland went to war on 25 June
     if n in ("Petsamo", "Suomussalmi") or w.get("1939-12-13") == F and _was.get(n) == N: w.update(zip(EAST, (N, F, F, F, F, F)))
 for n in ("Heraklion", "Rethymno", "Sfakia", "Sitia"): WANT[n][2].update(dict.fromkeys(EAST, XO))  # Crete fell on 1 June
+# October to December 1941. Towns not listed keep their 29 September holder. Dates of capture: Oryol 3 October, Bryansk 6th, Vyazma 7th, Mariupol 8th, Kaluga 13th, Kalinin 14th,
+# Odessa 16th, Taganrog 17th, Volokolamsk 27th; Kursk and Simferopol early November, Tikhvin 8 November, Klin 23rd, Istra by the 27th; Rostov held for a week in November
+WINTER = ["1941-10-14", "1941-12-05"]
+for n, w in {
+    "Oryol": (XO, XO), "Bryansk": (XO, XO), "Vyazma": (XO, XO), "Kalinin": (None, XO), "Odessa": (S, XO), "Zaporizhzhia": (XO, XO), "Kharkiv": (S, XO), "Simferopol": (S, XO), "Sevastopol": (S, S), "Rostov-on-Don": (S, S), "Yelnya": (XO, XO),
+    "Tikhvin": (S, XO), "Volkhov": (S, S), "Leningrad": (S, S), "Moscow": (S, S), "Tula": (S, S), "Murmansk": (S, S), "Petrozavodsk": (FO, FO), "Kuressaare": (XO, XO), "Bardia": (X, X), "Tobruk": (AO, AO), "Gazala": (X, X),
+    "Kaluga": (36.26, 54.51, None, XO), "Rzhev": (34.33, 56.26, None, XO), "Gzhatsk": (35.0, 55.55, XO, XO), "Mozhaisk": (36.02, 55.51, S, XO), "Volokolamsk": (35.96, 56.04, S, XO), "Klin": (36.73, 56.33, S, XO), "Solnechnogorsk": (36.98, 56.18, S, XO),
+    "Istra": (36.86, 55.92, S, XO), "Zvenigorod": (36.86, 55.73, S, S), "Dmitrov": (37.52, 56.35, S, S), "Serpukhov": (37.41, 54.92, S, S), "Kashira": (38.17, 54.84, S, S), "Stalinogorsk": (38.29, 54.01, S, XO), "Venev": (38.27, 54.35, S, XO), "Ryazan": (39.74, 54.63, S, S),
+    "Kursk": (36.19, 51.73, S, XO), "Voronezh": (39.2, 51.67, S, S), "Belgorod": (36.59, 50.6, S, XO), "Izyum": (37.25, 49.2, S, S), "Stalino": (37.8, 48.0, S, XO), "Mariupol": (37.55, 47.1, XO, XO), "Taganrog": (38.9, 47.24, S, XO), "Melitopol": (35.37, 46.85, XO, XO),
+    "Kerch": (36.47, 45.35, S, XO), "Yalta": (34.16, 44.5, S, XO), "Malaya Vishera": (32.23, 58.85, S, S), "Vologda": (39.88, 59.22, S, S), "Sidi Omar": (24.97, 31.36, None, AA),
+}.items():
+    if len(w) == 2: WANT[n][2].update(zip(WINTER, w))
+    else: WANT[n] = (*w[:2], dict(zip(WINTER, w[2:])))
+for n, (lo, la, w) in WANT.items():
+    if w.get("1941-09-29"): w.update({d: w["1941-09-29"] for d in WINTER if d not in w})
+    if w.get("1941-12-05"): w.update(dict.fromkeys(["1941-12-07", "1941-12-08", "1941-12-25"], w["1941-12-05"]))  # Europe is not redrawn while the story is in the Pacific
+WANT["Honolulu"] = (-157.85, 21.33, {"1941-12-07": A})
 # Asia on 16 September 1939 and 27 September 1940, from the dates each city was taken
 for w, names in {
     (XO, XO): [("Beiping", 116.4, 39.9), ("Tientsin", 117.2, 39.13), ("Taiyuan", 112.55, 37.87), ("Baotou", 109.84, 40.65), ("Kalgan", 114.88, 40.82), ("Linfen", 111.52, 36.08), ("Tsinan", 117.0, 36.65), ("Tsingtao", 120.35, 36.1),
@@ -181,7 +198,14 @@ for w, names in {
 
 
 for n, (lo, la, w) in WANT.items():  # Japan's army moved into the rest of Indochina in July 1941; the cities of China and beyond stayed as they were
-    if "1940-09-27" in w and lo > 70: w["1941-07-28"] = XO if n in ("Hanoi", "Saigon") else w["1940-09-27"]
+    if "1940-09-27" in w and lo > 70: w["1941-07-28"] = XO if n in ("Hanoi", "Saigon", "Ningpo") else C if n == "Nanning" else w["1940-09-27"]
+# Southeast Asia on 25 December 1941: Penang given up 17 December, Kuching taken on the 24th, Hong Kong on the 25th. Ipoh fell on the 28th, Kuantan around the 31st, Manila on 2 January
+for n, (lo, la, w) in WANT.items():
+    if "1941-07-28" in w and lo > 70: w["1941-12-25"] = {"Hong Kong": XO, "Manila": A, "Bangkok": XA}.get(n, w["1941-07-28"])
+for n, lo, la, who in [("Kota Bharu", 102.24, 6.12, XO), ("Alor Setar", 100.37, 6.12, XO), ("George Town", 100.32, 5.4, XO), ("Kuala Terengganu", 103.1, 5.3, XO), ("Ipoh", 101.08, 4.6, A), ("Kuantan", 103.3, 3.8, A), ("Malacca", 102.25, 2.2, A), ("Kuching", 110.34, 1.55, XO), ("Miri", 114.0, 4.38, XO),
+    ("Jesselton", 116.08, 5.97, A), ("Vigan", 120.4, 17.57, XO), ("Aparri", 121.65, 18.33, XO), ("Lingayen landing (Agoo)", 120.4, 16.33, XO), ("Legazpi", 123.7, 13.14, XO), ("Davao", 125.55, 7.08, XO), ("Cebu", 123.88, 10.33, A), ("Iloilo", 122.55, 10.72, A), ("Victoria Point", 98.6, 10.05, XO),
+    ("Moulmein", 97.63, 16.48, A), ("Palembang", 104.75, -2.98, A), ("Balikpapan", 116.85, -1.24, A)]:
+    WANT[n] = (lo, la, {"1941-12-25": who})
 
 
 def main():

@@ -3,8 +3,8 @@ A shape goes in the file of the year it first appears, so a date needs the files
 With dates as arguments, only those are worked out again; run it without any before publishing."""
 import json, math, pathlib, pickle, sys
 from multiprocessing import Pool
-from shapely import affinity, coverage_simplify, get_num_coordinates, set_precision, to_geojson
-from shapely.geometry import MultiLineString, Point, Polygon, box
+from shapely import affinity, coverage_simplify, make_valid, set_precision, to_geojson
+from shapely.geometry import MultiLineString, Point, Polygon, box, shape
 from shapely.ops import linemerge, unary_union
 import fronts, geo
 
@@ -14,9 +14,10 @@ STEPS = ["1939-09-01", "1939-09-03", "1939-09-09", "1939-09-16", "1939-09-17", "
          "1940-02-11", "1940-02-16", "1940-03-13", "1940-04-09", "1940-05-10", "1940-05-21", "1940-05-26", "1940-06-14", "1940-06-25",
          "1940-07-10", "1940-08-13", "1940-09-07", "1940-09-27", "1940-10-28", "1940-11-03", "1940-11-11", "1940-11-14", "1940-11-16", "1940-12-09",
          "1941-01-22", "1941-04-06", "1941-04-14", "1941-05-20", "1941-05-27",
-         "1941-06-22", "1941-07-08", "1941-07-16", "1941-07-28", "1941-09-08", "1941-09-16", "1941-09-29"]
-# The story looks elsewhere on these dates (Asia, the Warsaw Ghetto), so Europe keeps an earlier picture.
-EUROPE_AS_ON = {"1939-09-16": "1939-09-09", "1940-11-16": "1940-11-14", "1941-07-28": "1941-07-16"}
+         "1941-06-22", "1941-07-08", "1941-07-16", "1941-07-28", "1941-09-08", "1941-09-16", "1941-09-29",
+         "1941-10-14", "1941-12-05", "1941-12-07", "1941-12-08", "1941-12-25"]
+# The story looks elsewhere on these dates (Asia, Hawaii, the Warsaw Ghetto, Chełmno), so Europe keeps an earlier picture.
+EUROPE_AS_ON = {"1939-09-16": "1939-09-09", "1940-11-16": "1940-11-14", "1941-07-28": "1941-07-16", **dict.fromkeys(["1941-12-07", "1941-12-08", "1941-12-25"], "1941-12-05")}
 MONTH = {"1939-09-28": "1939-09", "1939-10-06": "1939-10"}
 OVERLAPS = {2839234, 2694422, 2694430}  # border lines and a mis-dated duplicate
 
@@ -31,7 +32,7 @@ WEST = {"United Kingdom", "French Republic", "French protectorate in Morocco", "
 LOW = {"Belgium", "Kingdom of the Netherlands", "Luxembourg"}
 VICHY = {"French protectorate in Morocco", "French protectorate of Tunisia", "Lebanese Republic", "Syrian Republic", "French State"}
 BALTIC = {"Estonia", "Latvia", "Lithuania"}
-YUGOSLAVIA = {"Kingdom of Yugoslavia", "Independent State of Croatia", "Territory of the Military Commander in Serbia"}
+YUGOSLAVIA = {"Kingdom of Yugoslavia", "Independent State of Croatia", "Territory of the Military Commander in Serbia", "Governorate of Montenegro"}
 
 
 def side(name, d):
@@ -117,7 +118,8 @@ def split_1940(cells, d):
         elif name == "Greece" and d in fronts.GREECE_HELD:
             held = geo.polys(g.intersection(unary_union([Polygon(p).buffer(0) for p in fronts.GREECE_HELD[d]])))
         elif name == "Italian Libya" and d in fronts.LIBYA_TAKEN:
-            gone = geo.polys(g.intersection(Polygon(fronts.LIBYA_TAKEN[d]).buffer(0)))
+            own = fronts.LIBYA_TAKEN[d]
+            gone = geo.polys(g.intersection(unary_union([Polygon(p).buffer(0) for p in (own if isinstance(own[0], list) else [own])])))
             out += [[geo.polys(g.difference(gone)), s, st, name], [gone, "allied", "occupied", name]]
             continue
         elif name == "Greece" and d in fronts.GREECE_TAKEN:
@@ -142,9 +144,9 @@ def state(d):
     if d >= "1941-04-06":  # conquered land in the Balkans keeps its old outline, drawn as occupied, whoever annexed it
         before = polities("1941-04-05")
         P |= {n: before[n] for n in ("Kingdom of Yugoslavia", "Greece", "Tsardom of Bulgaria", "Italy", "German Reich", "Italian protectorate of Albania")}
-        for n in YUGOSLAVIA - {"Kingdom of Yugoslavia"}:  # Croatia and Serbia, once the country has been broken up
+        for n in YUGOSLAVIA - {"Kingdom of Yugoslavia"}:  # its successors, once the country has been broken up
             if d < "1941-04-22": P.pop(n, None)
-            else: P[n] = geo.polys(P[n].intersection(P["Kingdom of Yugoslavia"]))
+            elif n in P: P[n] = geo.polys(P[n].intersection(P["Kingdom of Yugoslavia"]))
     if d > "1941-06-22":  # land taken from the USSR is drawn as occupied, not as part of Romania or Germany
         before = polities("1941-06-22"); P |= {n: before[n] for n in ("Soviet Union", "Kingdom of Romania", "Kingdom of Hungary")}
     P.setdefault("Free City of Danzig", geo.assemble(2691478))  # annexed 1 Sep; OHM leaves a gap until 26 Oct
@@ -242,13 +244,21 @@ def asia(d):
         if (geo.CACHE / "ohm" / f"{e['id']}.json").exists() and t.get("start_date", "0") <= on < t.get("end_date", "9999"):
             P[t.get("name:en") or t["name"]] = geo.assemble(e["id"], geo.ASIA)
     british = {"Australia", "Colony of the Straits Settlement", "Federated Malay States", "North Borneo"}
-    late, cells, taken = d >= "1940-06-25", [], Polygon()
+    late, cells, taken, war = d >= "1940-06-25", [], Polygon(), d >= "1941-12-08"
+    lost = {"Commonwealth of the Philippines": fronts.PHILIPPINES_TAKEN, "British Burma": [fronts.BURMA_TAKEN], **dict.fromkeys(
+        ["Federated Malay States", "Kelantan Protectorate", "Trengganu Protectorate", "Kedah Protectorate", "Perlis Protectorate", "Colony of the Straits Settlement"], [fronts.MALAYA_TAKEN])}
     for name, g in sorted(P.items(), key=lambda kv: kv[1].area):
         g, taken = geo.polys(g.difference(taken).intersection(land)), taken.union(g)
         if g.is_empty: continue
         if name == "China":
             gone = geo.polys(g.intersection(unary_union([Polygon(p).buffer(0) for p in fronts.CHINA_TAKEN[d]])))
             cells += [[geo.polys(g.difference(gone)), "china", "home", name], [gone, "axis", "occupied", name]]
+        elif war and name in lost:
+            gone = geo.polys(g.intersection(unary_union([Polygon(p).buffer(0) for p in lost[name]])))
+            cells += [c for c in ([geo.polys(g.difference(gone)), "allied", "home", name], [gone, "axis", "occupied", name]) if not c[0].is_empty]
+        elif war and name in {"British Hong Kong", "British concession in Tianjin", "British Protectorate of Sarawak", "British Protectorate of Brunei", "United States"}:
+            cells.append([g, "axis", "occupied", name])  # of the United States only Guam is on this map
+        elif war and name == "Thailand": cells.append([g, "axis", "aligned", name])  # let Japan's army through on 8 December, allied with it from the 21st
         elif name == "Empire of Japan": cells.append([g, "axis", "home", name])
         elif name == "Manchukuo": cells.append([g, "axis", "occupied", name])
         elif name == "Soviet Union": cells.append([g, "soviet", "home", name])
@@ -264,11 +274,21 @@ def asia(d):
     pick = lambda f: geo.polys(unary_union([c[0] for c in cells if f(c)]))
     held = pick(lambda c: c[1:] == ["axis", "occupied", "China"]).union(pick(lambda c: c[3] == "Manchukuo"))
     front = [("axis", lines(pick(lambda c: c[1] == "china").boundary.intersection(held.buffer(0.004))), "estimated")]
+    if war:  # Malaya and the Philippines
+        ln = lines(pick(lambda c: c[1] == "allied").boundary.intersection(pick(lambda c: c[1] == "axis").buffer(0.004)))
+        front += [("axis", lines(ln.intersection(b)), "estimated") for b in (box(99.5, 4, 104, 6.2), box(119, 5, 127, 20))]
     names = sorted({c[3] for c in cells})
     whole = {n: pick(lambda c, n=n: c[3] == n) for n in names}
     border = [(f"{a} / {b}", ln) for i, a in enumerate(names) for b in names[i + 1:] if whole[a].distance(whole[b]) < 0.002
               for ln in [lines(whole[a].boundary.intersection(whole[b].boundary.buffer(0.004)))] if ln.length > 0.05]
     return d, cells, front, MultiLineString(), border, "estimated"
+
+
+def hawaii(d):
+    """The Hawaiian Islands, for Pearl Harbor. They lie far outside the other two maps."""
+    frame = box(-161, 18, -154, 23)
+    land = [make_valid(shape(f["geometry"])).intersection(frame) for f in json.loads((geo.CACHE / "ne_10m_land.geojson").read_text())["features"] if shape(f["geometry"]).intersects(frame)]
+    return d, [[geo.polys(set_precision(unary_union(land), 0.001)), "allied", "home", "Hawaii"]], [], MultiLineString(), [], "documented"
 
 
 def main():
@@ -287,7 +307,7 @@ def main():
             return result
         europe, east = work(state, [d for d in STEPS if d not in EUROPE_AS_ON]), work(asia, list(fronts.CHINA_TAKEN))
         east, got = east(), {s[0]: s for s in europe()}
-    states = [(i, got[EUROPE_AS_ON.get(d, d)]) for i, d in enumerate(STEPS)] + [(STEPS.index(s[0]), s) for s in east]
+    states = [(i, got[EUROPE_AS_ON.get(d, d)]) for i, d in enumerate(STEPS)] + [(STEPS.index(s[0]), s) for s in [*east, hawaii("1941-12-07")]]
     feats, lfeats = {}, {}
 
     def put(store, geom, props, i):

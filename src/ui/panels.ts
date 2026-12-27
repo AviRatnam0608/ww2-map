@@ -122,12 +122,18 @@ export function drawTimeline(root: HTMLElement, go: (i: number) => void) {
   const names = [...new Set(STEPS.map((s) => s.date.split(' ')[2]))]
   years = names.map((name) => {
     const own = STEPS.map((s, i) => ({ s, i })).filter(({ s }) => s.date.endsWith(name))
-    const first = new Date(own[0].s.date + ' UTC'), end = day(own.at(-1)!.s.date) + 8
-    const month1 = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1) / DAY, start = month1 - 2, span = end - start
+    const first = new Date(own[0].s.date + ' UTC'), dates = [...new Set(own.map(({ s }) => day(s.date)))]
+    const month1 = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1) / DAY, start = month1 - 2
+    const width = Math.max(820, new Set(own.map(({ s }) => s.date + (s.button ?? ''))).size * 56) // room for every date
+    let end = dates.at(-1)! + 8
+    for (; end < dates.at(-1)! + 60; end++) { // and for the last ones, nudged along when they crowd together
+      if (dates.reduce((x, d) => Math.max(((d + 0.5 - start) / (end - start)) * width, x + 35), 0) + 24 <= width) break
+    }
+    const span = end - start
     const stops: Stop[] = [], track = el('div', { className: 'track' }), done = el('i', { className: 'done' })
     track.style.setProperty('--days', String(span))
     track.append(el('i', { className: 'line' }), done)
-    for (let m = new Date(month1 * DAY); +m / DAY < end; m.setUTCMonth(m.getUTCMonth() + 1)) {
+    for (let m = new Date(month1 * DAY); +m / DAY < end && m.getUTCFullYear() === first.getUTCFullYear(); m.setUTCMonth(m.getUTCMonth() + 1)) {
       const label = el('span', { className: 'month' }, m.toLocaleString('en', { month: 'long', timeZone: 'UTC' }))
       label.style.left = `${((+m / DAY - start) / span) * 100}%`; track.append(label)
     }
@@ -140,7 +146,7 @@ export function drawTimeline(root: HTMLElement, go: (i: number) => void) {
       b.addEventListener('click', () => go(i)); track.append(b)
       stops.push({ b, first: i, last: i })
     }
-    track.style.minWidth = `${Math.max(820, stops.length * 56)}px` // room for every date
+    track.style.minWidth = `${width}px`
     const tab = el('button', { type: 'button', id: `year-${name}`, role: 'option', tabIndex: -1 }, name)
     const view = el('div', { className: 'scroller', hidden: true }, track); root.append(view)
     const y = { name, tab, view, track, done, stops }

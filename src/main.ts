@@ -33,7 +33,7 @@ const cam = (i: number) => {
 }
 
 const EUROPE: maplibregl.LngLatBoundsLike = [[-32, 25], [66, 73]]
-const REGION: Record<string, maplibregl.LngLatBoundsLike> = { europe: EUROPE, plate: [[-76, -52], [-32, -18]], asia: [[62, -14], [162, 60]] }
+const REGION: Record<string, maplibregl.LngLatBoundsLike> = { europe: EUROPE, plate: [[-76, -52], [-32, -18]], asia: [[62, -14], [162, 60]], hawaii: [[-172, 10], [-144, 32]] }
 const region = (i: number) => STEPS[i].region ?? 'europe'
 const CLOSEST = 18.5
 /** Any nearer and the camera would be inside the enlarged ships. */
@@ -85,7 +85,7 @@ function show(i: number, fly = true) {
     type: 'FeatureCollection',
     features: [
       ...s.armies.map((a) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: a.at }, properties: { kind: 'army', side: a.side, text: `${a.name}\n~${a.men.toLocaleString('en')}` } })),
-      ...(s.fleet?.ships ?? []).map((v) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: v.at }, properties: { kind: 'ship', side: v.side, text: v.name } })),
+      ...(s.fleet?.ships ?? []).map((v) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: v.at }, properties: { kind: 'ship', side: v.side, text: v.name, above: !!v.above } })),
     ],
   })
   layer.tintMarks((at) => controller(at, state)?.side ?? 'neutral')
@@ -174,7 +174,7 @@ map.once('style.load').then(() => loadYear(map, STEPS[0].state)).then(() => {
   })
   map.addLayer({
     id: 'ship-names', type: 'symbol', source: 'armies', filter: ['==', ['get', 'kind'], 'ship'],
-    layout: { 'text-field': ['get', 'text'], 'text-font': ['Noto Sans Bold'], 'text-size': 12.5, 'text-anchor': 'top', 'text-offset': [0, 2], 'text-max-width': 9, 'text-allow-overlap': true },
+    layout: { 'text-field': ['get', 'text'], 'text-font': ['Noto Sans Bold'], 'text-size': 12.5, 'text-anchor': ['case', ['get', 'above'], 'bottom', 'top'], 'text-offset': ['case', ['get', 'above'], ['literal', [0, -2]], ['literal', [0, 2]]], 'text-max-width': 9, 'text-allow-overlap': true },
     paint: { 'text-color': ['match', ['get', 'side'], 'axis', SIDE.axis.deep, SIDE.allied.deep], 'text-halo-color': 'rgba(255,253,246,.95)', 'text-halo-width': 1.8 },
   })
   for (const ev of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const)
